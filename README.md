@@ -14,6 +14,7 @@ sh -c "$(curl -fsLS get.chezmoi.io)" -- init --apply abhayprabhakarannair
 | ssh: GitHub and defaults; this machine's hosts come from `~/.ssh/config.local` (not in git) | `private_dot_ssh/` |
 | bash | `dot_bashrc.tmpl` |
 | tools (mise), per machine | `dot_config/mise/` |
+| mephisto: the main dev container, and `dev` to use it | `dot_config/devcontainers/main/`, `dot_local/bin/executable_dev` |
 
 Day to day:
 
@@ -21,5 +22,7 @@ Day to day:
 - See what would change: `chezmoi diff`
 - Pull and apply the latest: `chezmoi update`
 - Changes go through a pull request; a gitleaks scan must pass.
+
+On mephisto, agents run in the main dev container: it sees only `~/Projects`, gets gh's login and the signing key read-only, and shares one Claude login with every container. `cd ~/Projects/<repo> && dev claude` starts Claude there; `dev` alone gives a shell; `dev --rebuild` recreates it on a fresh image. Do git work in `~/Projects` through `dev`, not on mephisto directly (a git hook planted in a repo would run as you).
 
 Each machine needs its own GitHub key at `~/.ssh/github` (registered on GitHub for auth and signing). Machine-only settings use templates, e.g. `{{ if eq .chezmoi.hostname "daredevil" }}`.

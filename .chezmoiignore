@@ -1,1 +1,6 @@
 README.md
+{{- if ne .chezmoi.hostname "mephisto" }}
+# mephisto only: the main dev container and the `dev` command.
+.config/devcontainers
+.local/bin/dev
+{{- end }}
