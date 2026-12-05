@@ -1,0 +1,36 @@
+// Main dev container on mephisto: every repo in ~/Projects, with Claude Code and GitHub.
+// Use it through `dev` (~/.local/bin/dev). This file lives outside ~/Projects on
+// purpose: agents can't edit their own container to give themselves more access.
+{
+  "name": "main",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+  "features": {
+    "ghcr.io/devcontainers/features/github-cli:1": {}
+  },
+  "remoteUser": "vscode",
+  // Rootless podman: you're uid 1000 inside too, so files stay abhay's.
+  "runArgs": ["--userns=keep-id", "--name=main", "--hostname=main"],
+
+  // ~/Projects sits at the same path inside as on mephisto, so Claude's history,
+  // Herdr and `dev` agree on where each repo is.
+  "workspaceMount": "source=${localWorkspaceFolder},target=${localWorkspaceFolder},type=bind",
+  "workspaceFolder": "${localWorkspaceFolder}",
+
+  "initializeCommand": "mkdir -p ${localEnv:HOME}/.local/share/claude-shared",
+  "mounts": [
+    // One Claude folder for every container: sign in once; skills, plugins, settings shared.
+    "source=${localEnv:HOME}/.local/share/claude-shared,target=/home/vscode/.claude,type=bind",
+    // Claude rule for containers: no permission prompts. Read-only.
+    "source=${localEnv:HOME}/.config/devcontainers/main/managed-settings.json,target=/etc/claude-code/managed-settings.json,type=bind,readonly",
+    // GitHub: gh's login and mephisto's signing key. Read-only.
+    "source=${localEnv:HOME}/.config/gh,target=/home/vscode/.config/gh,type=bind,readonly",
+    "source=${localEnv:HOME}/.ssh/github,target=/home/vscode/.ssh/github,type=bind,readonly",
+    "source=${localEnv:HOME}/.ssh/github.pub,target=/home/vscode/.ssh/github.pub,type=bind,readonly"
+  ],
+  "containerEnv": { "CLAUDE_CONFIG_DIR": "/home/vscode/.claude" },
+
+  // Once, when the container is created: Claude Code (Anthropic's native installer,
+  // updates itself), then these dotfiles. The mounts above leave ~/.ssh and ~/.config
+  // owned by root, so hand them to you first.
+  "postCreateCommand": "sudo chown vscode: ~/.ssh ~/.config && chmod 700 ~/.ssh && curl -fsSL https://claude.ai/install.sh | bash && sh -c \"$(curl -fsLS get.chezmoi.io)\" -- -b ~/.local/bin init --apply --force abhayprabhakarannair"
+}
