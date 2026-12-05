@@ -9,7 +9,9 @@
   },
   "remoteUser": "vscode",
   // Rootless podman: you're uid 1000 inside too, so files stay abhay's.
-  "runArgs": ["--userns=keep-id", "--name=main", "--hostname=main"],
+  // unless-stopped: podman's own podman-restart service starts it at boot (enabled
+  // in ~/.config/systemd/user), so `claude` opens right away after a reboot.
+  "runArgs": ["--userns=keep-id", "--name=main", "--hostname=main", "--restart=unless-stopped"],
 
   // ~/Projects sits at the same path inside as on mephisto, so Claude's history,
   // Herdr and `dev` agree on where each repo is.
