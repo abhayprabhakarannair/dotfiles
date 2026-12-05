@@ -1,0 +1,13 @@
+# Managed by chezmoi. Edit with: chezmoi edit ~/.gitconfig
+[user]
+	name = abhayprabhakarannair
+	# GitHub no-reply address: commits stay linked to the account, the real email stays private.
+	email = 153432690+abhayprabhakarannair@users.noreply.github.com
+	# Every machine keeps its own key at this path (never in git).
+	signingkey = {{ .chezmoi.homeDir }}/.ssh/github.pub
+[gpg]
+	format = ssh
+[commit]
+	gpgsign = true
+[tag]
+	gpgsign = true

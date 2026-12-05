@@ -1,0 +1,11 @@
+# Managed by chezmoi. This machine's own hosts go in ~/.ssh/config.local (not in git).
+Include config.local
+
+Host github.com
+    User git
+    IdentityFile ~/.ssh/github
+    IdentitiesOnly yes
+
+Host *
+    IdentitiesOnly yes
+    AddKeysToAgent yes

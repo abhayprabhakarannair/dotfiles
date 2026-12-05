@@ -1,0 +1,5 @@
+# Managed by chezmoi. Tools are added when needed; projects bring their own in dev containers.
+[tools]
+age = "latest"
+chezmoi = "latest"
+sops = "latest"
