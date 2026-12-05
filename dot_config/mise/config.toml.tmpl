@@ -1,0 +1,13 @@
+# Managed by chezmoi. Tools are added when needed; projects bring their own in dev containers.
+[tools]
+{{- if eq .chezmoi.hostname "daredevil" }}
+# daredevil: homelab secrets, and chezmoi itself (mephisto's OS image ships chezmoi).
+age = "latest"
+chezmoi = "latest"
+sops = "latest"
+{{- end }}
+{{- if eq .chezmoi.hostname "mephisto" }}
+# mephisto: Node only to run the devcontainer CLI, which starts the dev containers.
+node = "lts"
+"npm:@devcontainers/cli" = "latest"
+{{- end }}
