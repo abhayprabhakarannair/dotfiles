@@ -1,0 +1,4 @@
+#!/bin/sh
+# Claude Code on mephisto always runs in the main dev container (see `dev`).
+# So `claude`, `hc run claude` and Herdr's Claude button all start it there.
+exec "$HOME/.local/bin/dev" claude "$@"
