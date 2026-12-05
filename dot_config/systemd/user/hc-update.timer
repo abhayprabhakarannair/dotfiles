@@ -1,0 +1,10 @@
+[Unit]
+Description=Weekly herdr-core update (an hour after mephisto's OS update)
+
+[Timer]
+OnCalendar=Sun *-*-* 04:00:00 Asia/Kolkata
+RandomizedDelaySec=30min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -3,4 +3,7 @@ README.md
 # mephisto only: the main dev container and the `dev` command.
 .config/devcontainers
 .local/bin/dev
+# and Herdr: `claude` into the container, weekly `hc update`.
+.local/bin/claude
+.config/systemd
 {{- end }}

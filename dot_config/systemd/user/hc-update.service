@@ -1,0 +1,7 @@
+[Unit]
+Description=Update herdr-core (hc); running terminals keep running
+ConditionPathExists=%h/.local/bin/herdr-core
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/herdr-core update
