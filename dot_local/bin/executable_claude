@@ -1,4 +1,11 @@
 #!/bin/sh
-# Claude Code on mephisto always runs in the main dev container (see `dev`).
-# So `claude`, `hc run claude` and Herdr's Claude button all start it there.
+# claude on mephisto: Claude Code in the main dev container (see `dev`).
+# From a plain terminal (e.g. ssh from the laptop) it starts in a new Herdr terminal
+# and attaches to it: the session shows on your phone and keeps running if this
+# terminal closes (ctrl+\ detaches, `hc attach` comes back). Inside Herdr it just runs.
+if [ -z "${HC_TERMINAL_ID-}" ] && [ -t 0 ] && [ -t 1 ] && command -v hc >/dev/null 2>&1; then
+  t=$(hc run --bg --json --cwd "$PWD" "$0" "$@" | sed -n 's/^{"address":"\([^"]*\)".*/\1/p')
+  [ -n "$t" ] && exec hc attach "$t"
+  echo "claude: couldn't start it in Herdr; running it here instead." >&2
+fi
 exec "$HOME/.local/bin/dev" claude "$@"

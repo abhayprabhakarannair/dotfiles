@@ -29,4 +29,10 @@ fi
 # Inside, ~/Projects has the same path, so start where you are (or in ~/Projects).
 dir=$(pwd -P)
 case $dir/ in "$projects"/*) ;; *) dir=$projects ;; esac
-devcontainer exec "${opts[@]}" bash -lc 'cd "$1" && shift && exec "${@:-bash}"' dev "$dir" "$@"
+
+# When this ends (terminal closed, connection lost, or done), end what it started
+# inside too: podman doesn't pass the hang-up on, so it would keep running unseen.
+pidfile=/tmp/dev-$$-$RANDOM.pid
+trap 'podman exec main sh -c "kill -HUP \$(cat $pidfile) 2>/dev/null; rm -f $pidfile" 2>/dev/null' EXIT
+trap 'exit 129' HUP INT TERM
+devcontainer exec "${opts[@]}" bash -lc 'echo $$ > "$1"; cd "$2" && shift 2 && exec "${@:-bash}"' dev "$pidfile" "$dir" "$@"
