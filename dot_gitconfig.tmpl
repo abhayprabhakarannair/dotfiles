@@ -11,3 +11,9 @@
 	gpgsign = true
 [tag]
 	gpgsign = true
+{{- if lookPath "gh" }}
+# Git logs in to GitHub through gh (after `gh auth login`). Only on machines with gh.
+[credential "https://github.com"]
+	helper =
+	helper = !gh auth git-credential
+{{- end }}
