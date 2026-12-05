@@ -20,8 +20,10 @@
   "mounts": [
     // One Claude folder for every container: sign in once; skills, plugins, settings shared.
     "source=${localEnv:HOME}/.local/share/claude-shared,target=/home/vscode/.claude,type=bind",
-    // Claude rule for containers: no permission prompts. Read-only.
-    "source=${localEnv:HOME}/.config/devcontainers/main/managed-settings.json,target=/etc/claude-code/managed-settings.json,type=bind,readonly",
+    // Claude's rules for containers (claude-code/managed-settings.json): no permission
+    // prompts; every session on your phone via Remote Control, with push notifications.
+    // Read-only. The folder, not the file, so edits show up without a rebuild.
+    "source=${localEnv:HOME}/.config/devcontainers/main/claude-code,target=/etc/claude-code,type=bind,readonly",
     // GitHub: gh's login and mephisto's signing key. Read-only.
     "source=${localEnv:HOME}/.config/gh,target=/home/vscode/.config/gh,type=bind,readonly",
     "source=${localEnv:HOME}/.ssh/github,target=/home/vscode/.ssh/github,type=bind,readonly",
