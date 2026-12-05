@@ -13,7 +13,7 @@ sh -c "$(curl -fsLS get.chezmoi.io)" -- init --apply abhayprabhakarannair
 | git: identity (GitHub no-reply email), SSH-signed commits | `dot_gitconfig.tmpl` |
 | ssh: GitHub and defaults; this machine's hosts come from `~/.ssh/config.local` (not in git) | `private_dot_ssh/` |
 | bash | `dot_bashrc.tmpl` |
-| tools (mise) | `dot_config/mise/` |
+| tools (mise), per machine | `dot_config/mise/` |
 
 Day to day:
 
