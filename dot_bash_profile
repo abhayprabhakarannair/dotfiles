@@ -1,0 +1,3 @@
+# Managed by chezmoi. Login shells (ssh, console) read this file instead of
+# ~/.bashrc, so load ~/.bashrc here: every shell gets the same setup.
+[ -f ~/.bashrc ] && . ~/.bashrc

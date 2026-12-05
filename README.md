@@ -12,7 +12,7 @@ sh -c "$(curl -fsLS get.chezmoi.io)" -- init --apply abhayprabhakarannair
 |---|---|
 | git: identity (GitHub no-reply email), SSH-signed commits | `dot_gitconfig.tmpl` |
 | ssh: GitHub and defaults; this machine's hosts come from `~/.ssh/config.local` (not in git) | `private_dot_ssh/` |
-| bash | `dot_bashrc.tmpl` |
+| bash (`~/.bash_profile` just loads `~/.bashrc`) | `dot_bashrc.tmpl`, `dot_bash_profile` |
 | tools (mise), per machine | `dot_config/mise/` |
 | mephisto: the main dev container, and `dev` to use it | `dot_config/devcontainers/main/`, `dot_local/bin/executable_dev` |
 
