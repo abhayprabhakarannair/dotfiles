@@ -7,7 +7,7 @@ FROM registry.fedoraproject.org/fedora:45
 RUN dnf -y install --setopt=install_weak_deps=False \
       podman podman-docker docker-compose passt fuse-overlayfs catatonit nftables \
       shadow-utils libcap sudo \
-      git gh jq ripgrep fd-find curl wget2-wget less nano vim-minimal \
+      chezmoi git gh jq ripgrep fd-find curl wget2-wget less nano vim-minimal \
       openssh-clients procps-ng which findutils diffutils file tar unzip zip tree \
       iproute iputils bash-completion python3 make \
  && dnf clean all \
@@ -44,6 +44,14 @@ COPY check /usr/local/bin/devcontainer-check
 ENV XDG_RUNTIME_DIR=/run/user/1000 \
     DOCKER_HOST=unix:///run/user/1000/podman/podman.sock \
     TESTCONTAINERS_RYUK_DISABLED=true
+
+# Every tool the setup (postCreateCommand), devcontainer-init and devcontainer-check
+# use must be here: a missing one fails the build, not the container.
+RUN for c in bash sudo curl chezmoi git gh jq rg podman docker getcap getsubids \
+             newuidmap newgidmap pgrep python3 \
+             /usr/libexec/docker/cli-plugins/docker-compose /usr/libexec/catatonit/catatonit; do \
+      command -v "$c" >/dev/null || { echo "missing: $c" >&2; exit 1; }; \
+    done
 
 # On every start (a reboot too): the runtime folder and podman's API, then wait.
 # catatonit reaps orphaned processes and passes stop signals on.
