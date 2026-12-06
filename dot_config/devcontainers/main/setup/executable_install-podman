@@ -6,7 +6,7 @@ set -euo pipefail
 
 sudo apt-get update -qq
 sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
-  podman podman-docker docker-compose-v2 passt fuse-overlayfs uidmap catatonit libcap2-bin >/dev/null
+  podman podman-docker docker-compose-v2 passt fuse-overlayfs uidmap catatonit libcap2-bin nftables >/dev/null
 # podman-docker's `docker` prints a notice on every run without this.
 sudo touch /etc/containers/nodocker
 
@@ -39,8 +39,10 @@ CONF
 
 /etc/devcontainer-setup/podman-service
 
-# Check it works, but don't fail the container over it: everything else still does.
-if podman run --rm --quiet docker.io/library/alpine true; then
+# Check it works, through the API ($DOCKER_HOST) as docker compose and Testcontainers
+# use it, but don't fail the container over it: everything else still works.
+sleep 1
+if docker run --rm --quiet --hostname check docker.io/library/alpine true; then
   echo "podman in the container: OK"
 else
   echo "WARNING: podman in the container doesn't work yet (see above)." >&2

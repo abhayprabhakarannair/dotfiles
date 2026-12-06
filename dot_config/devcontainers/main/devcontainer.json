@@ -13,9 +13,11 @@
   // in ~/.config/systemd/user), so `claude` opens right away after a reboot.
   "runArgs": ["--userns=keep-id", "--name=main", "--hostname=main", "--restart=unless-stopped",
     // Podman inside (setup/install-podman): fuse and tun for its storage and networks;
-    // SELinux labels off and /proc unmasked so it can mount its containers' /proc.
-    // None of these reach past the container: it's still rootless, as abhay.
-    "--device=/dev/fuse", "--device=/dev/net/tun",
+    // SELinux labels off and /proc unmasked so it can mount its containers' /proc;
+    // SYS_ADMIN because podman's seccomp filter allows sethostname (every container
+    // gets its own hostname) only with it. None of these reach past the container:
+    // it's still rootless, as abhay, so SYS_ADMIN counts only inside it.
+    "--device=/dev/fuse", "--device=/dev/net/tun", "--cap-add=SYS_ADMIN",
     "--security-opt=label=disable", "--security-opt=unmask=ALL"],
 
   // ~/Projects sits at the same path inside as on mephisto, so Claude's history,
@@ -49,11 +51,12 @@
     "TESTCONTAINERS_RYUK_DISABLED": "true"
   },
 
-  // Once, when the container is created: Claude Code (Anthropic's native installer,
+  // Once, when the container is created: $XDG_RUNTIME_DIR first (chezmoi needs it;
+  // postStartCommand makes it on later starts), Claude Code (Anthropic's native installer,
   // updates itself), then these dotfiles, then podman. The mounts above leave ~/.ssh,
   // ~/.config and ~/.local owned by root, so hand them to you first. Podman failing
   // doesn't fail the container.
-  "postCreateCommand": "sudo chown vscode: ~/.ssh ~/.config ~/.local ~/.local/share ~/.local/share/containers && chmod 700 ~/.ssh && curl -fsSL https://claude.ai/install.sh | bash && sh -c \"$(curl -fsLS get.chezmoi.io)\" -- -b ~/.local/bin init --apply --force abhayprabhakarannair && { /etc/devcontainer-setup/install-podman || echo 'WARNING: podman setup failed (see above).' >&2; }",
+  "postCreateCommand": "sudo install -d -o vscode -g vscode -m 700 $XDG_RUNTIME_DIR && sudo chown vscode: ~/.ssh ~/.config ~/.local ~/.local/share ~/.local/share/containers && chmod 700 ~/.ssh && curl -fsSL https://claude.ai/install.sh | bash && sh -c \"$(curl -fsLS get.chezmoi.io)\" -- -b ~/.local/bin init --apply --force abhayprabhakarannair && { /etc/devcontainer-setup/install-podman || echo 'WARNING: podman setup failed (see above).' >&2; }",
   // Every start: podman's API for $DOCKER_HOST (also started from ~/.bashrc).
   "postStartCommand": "/etc/devcontainer-setup/podman-service"
 }
