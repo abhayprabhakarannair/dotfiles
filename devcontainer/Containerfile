@@ -1,7 +1,8 @@
 # The main dev container's image: Fedora, with podman inside for containers
 # (docker, docker compose, Testcontainers). Built, checked and published by
 # .github/workflows/check.yml; used by dot_config/devcontainers/main/devcontainer.json.
-# Build from the repo root: podman build -t devcontainer devcontainer/
+# Build from the repo root (the dotfiles are baked in; .containerignore leaves out .git,
+# .github and docs): podman build -f devcontainer/Containerfile -t devcontainer .
 FROM registry.fedoraproject.org/fedora:45
 
 RUN dnf -y install --setopt=install_weak_deps=False \
@@ -35,9 +36,9 @@ RUN echo vscode:100000:65536 > /etc/subuid \
  && setcap cap_setuid=ep /usr/bin/newuidmap \
  && setcap cap_setgid=ep /usr/bin/newgidmap \
  && touch /etc/containers/nodocker
-COPY containers.conf /etc/containers/containers.conf.d/50-devcontainer.conf
-COPY init /usr/local/bin/devcontainer-init
-COPY check /usr/local/bin/devcontainer-check
+COPY devcontainer/containers.conf /etc/containers/containers.conf.d/50-devcontainer.conf
+COPY devcontainer/init /usr/local/bin/devcontainer-init
+COPY devcontainer/check /usr/local/bin/devcontainer-check
 # hc: mephisto's Herdr, mounted at /opt/host-bin by devcontainer.json (dangling in
 # the image itself, on purpose: the same version as mephisto's core, always).
 RUN ln -s /opt/host-bin/herdr-core /usr/local/bin/hc
@@ -48,7 +49,24 @@ ENV XDG_RUNTIME_DIR=/run/user/1000 \
     DOCKER_HOST=unix:///run/user/1000/podman/podman.sock \
     TESTCONTAINERS_RYUK_DISABLED=true
 
-# Every tool the setup (postCreateCommand), devcontainer-init and devcontainer-check
+# Claude Code (Anthropic's native installer; it updates itself: the binary lives in
+# ~/.local/share/claude/versions, in the container's own files). Before the dotfiles
+# layer, so a dotfiles change doesn't reinstall it. ~/.claude is emptied: the
+# claude-shared mount covers it, and nothing of the install may end up in the image.
+# (sudo, not USER vscode: the image's own user stays unset, as the container's start needs.)
+RUN sudo -u vscode -H bash -euc 'curl -fsSL https://claude.ai/install.sh | bash \
+ && ~/.local/bin/claude --version \
+ && rm -rf ~/.claude ~/.claude.json && mkdir ~/.claude'
+
+# The dotfiles, from this checkout (not GitHub): CI tests the PR's own. The container's
+# hostname is main, but a build has another one, so chezmoi is told. The mephisto-only
+# files are in .chezmoiignore for this hostname: `claude` there would replace the real one.
+COPY --chown=vscode:vscode . /home/vscode/.local/share/chezmoi
+RUN sudo -u vscode -H bash -euc 'mkdir -p ~/.config/chezmoi \
+ && printf "[data.chezmoi]\nhostname = \"main\"\n" > ~/.config/chezmoi/chezmoi.toml \
+ && chezmoi apply && chezmoi verify'
+
+# Every tool the setup below, devcontainer-init and devcontainer-check
 # use must be here: a missing one fails the build, not the container.
 RUN for c in bash sudo curl chezmoi git gh jq rg hostname podman docker getcap getsubids \
              newuidmap newgidmap pgrep python3 \

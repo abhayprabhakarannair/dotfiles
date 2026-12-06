@@ -37,7 +37,12 @@ case $1 in
       ~/.local/bin/hc server start
       podman --version' _ "$2"
     ;;
-  up)             devcontainer up ;;
+  up)
+    # The image does what postCreateCommand did: a rebuild must not need the network.
+    if grep -q '"postCreateCommand"' "$config"; then
+      echo "FAIL: devcontainer.json still has a postCreateCommand" >&2; exit 1
+    fi
+    devcontainer up ;;
   check)          devcontainer exec bash -lc devcontainer-check ;;
   testcontainers) devcontainer exec bash -lc 'python3 -m venv /tmp/tc &&
                     /tmp/tc/bin/pip install -q testcontainers &&

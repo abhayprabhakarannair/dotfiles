@@ -1,0 +1,5 @@
+# Build context of devcontainer/Containerfile (the repo root). The image is public:
+# no .git (CI's checkout leaves a token in .git/config).
+.git
+.github
+docs
