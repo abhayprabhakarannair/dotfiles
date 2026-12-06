@@ -10,7 +10,7 @@ Two things in one repo:
 1. **Dotfiles**, managed by [chezmoi](https://chezmoi.io). Files named `dot_*`,
    `executable_*`, `private_*` and `*.tmpl` become files in `~` on each machine.
    `.chezmoiignore` and `.chezmoiremove` control which machine gets what (templates
-   key on `.chezmoi.hostname`: `mephisto`, `daredevil`, `main`).
+   key on `.chezmoi.hostname`: `mephisto`, `daredevil`; the dev container's is `main`).
 2. **The "main" dev container on mephisto**, where agents usually run:
    - `devcontainer/`: its Fedora image, with rootless podman nested inside
      (`Containerfile`, `init` as the start process, `check` as
