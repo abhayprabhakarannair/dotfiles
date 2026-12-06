@@ -10,9 +10,10 @@ set -euo pipefail
 
 if [ "${1-}" = --rebuild ]; then
   # The unit fails when the update was rolled back, so this does too.
+  since=$(date '+%Y-%m-%d %H:%M:%S')
   rc=0
   systemctl --user start podman-auto-update.service || rc=$?
-  journalctl --user -u podman-auto-update.service -n 40 --no-pager -o cat
+  journalctl --user -u chezmoi-update.service -u podman-auto-update.service --since "$since" --no-pager -o cat
   exit $rc
 fi
 

@@ -7,8 +7,11 @@
 # hc-update.service {{ include "dot_config/systemd/user/hc-update.service" | sha256sum }}
 # hc-update.timer {{ include "dot_config/systemd/user/hc-update.timer" | sha256sum }}
 # main.container {{ include "dot_config/containers/systemd/main.container" | sha256sum }}
+# chezmoi-update.service {{ include "dot_config/systemd/user/chezmoi-update.service" | sha256sum }}
 # podman-auto-update.service.d {{ include "dot_config/systemd/user/podman-auto-update.service.d/main.conf" | sha256sum }}
 # podman-auto-update.timer.d {{ include "dot_config/systemd/user/podman-auto-update.timer.d/main.conf" | sha256sum }}
 systemctl --user daemon-reload
+# Leftover from the old setup (its unit file is gone): remove in a later cleanup.
+systemctl --user disable --now dev-rebuild.timer 2>/dev/null || true
 systemctl --user start hc-update.timer podman-auto-update.timer
 {{ end -}}

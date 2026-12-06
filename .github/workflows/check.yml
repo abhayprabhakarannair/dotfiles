@@ -133,6 +133,10 @@ jobs:
           $AS_ABHAY restart
           $AS_ABHAY check
 
+      # Herdr isn't main's: main starts healthy without hc.
+      - name: Start without Herdr
+        run: $AS_ABHAY hc-missing
+
       # podman-auto-update.service: a new image replaces main's; a broken one fails the
       # unit and main is rolled back. The weekly timer is set up as intended.
       - name: Update to a new image
@@ -140,6 +144,10 @@ jobs:
 
       - name: Roll back from a broken image
         run: $AS_ABHAY rollback
+
+      # chezmoi-update.service failing shows on its own and blocks nothing.
+      - name: chezmoi update fails, the update runs anyway
+        run: $AS_ABHAY chezmoi-fails
 
       - name: Weekly timer
         run: $AS_ABHAY timer

@@ -3,7 +3,7 @@
 # mephisto's own OS image (furnace) booted with systemd, as abhay: same podman, uid,
 # ID range and user session, with the repo's real Quadlet unit and drop-ins.
 #   ci setup <image>       as root: what mephisto's boot and chezmoi would have set up
-#   ci up | check | testcontainers | restart | update | rollback | timer | logs     as abhay
+#   ci up | check | testcontainers | restart | hc-missing | update | rollback | chezmoi-fails | timer | logs     as abhay
 set -euo pipefail
 
 repo=/ci/repo
@@ -18,6 +18,13 @@ build() {
   printf 'FROM %s\n%s\n' "$ci_image" "$1" > "$d/Containerfile"
   TMPDIR=~/.cache/ci-tmp podman build -q -t "$ci_image" "$d" >/dev/null
   rm -rf "$d"
+}
+# chezmoi-update.service can't succeed here (no chezmoi source dir): expected, and it
+# must show as failed on its own without blocking podman-auto-update.service.
+expect_chezmoi_failed() {
+  [ "$(systemctl --user is-failed chezmoi-update.service)" = failed ] ||
+    { echo "FAIL: chezmoi-update.service should have failed in CI (no source dir)" >&2; exit 1; }
+  echo "ok    chezmoi-update.service failed on its own, as expected here"
 }
 # main is active and its health check passes
 healthy() {
@@ -43,6 +50,7 @@ case $1 in
       mkdir -p ~/Projects && cp -a "$repo" ~/Projects/dotfiles
       cp "$repo"/dot_config/containers/containers.conf ~/.config/containers/
       cp "$repo"/dot_config/containers/systemd/main.container ~/.config/containers/systemd/
+      cp "$repo"/dot_config/systemd/user/chezmoi-update.service ~/.config/systemd/user/
       for t in service timer; do
         mkdir -p ~/.config/systemd/user/podman-auto-update.$t.d
         cp "$repo"/dot_config/systemd/user/podman-auto-update.$t.d/main.conf ~/.config/systemd/user/podman-auto-update.$t.d/
@@ -71,6 +79,8 @@ case $1 in
     grep -q -- " $ci_image" <<<"$start" || { echo "FAIL: ci.conf didn't set the image: $start" >&2; exit 1; }
     ! grep -q 'ghcr.io' <<<"$start" || { echo "FAIL: ExecStart still runs the registry image" >&2; exit 1; }
     grep -q 'io.containers.autoupdate=local' <<<"$start" || { echo "FAIL: ci.conf didn't set AutoUpdate=local" >&2; exit 1; }
+    # Quadlet itself orders main after the network wait (no After= of ours).
+    grep -n 'podman-user-wait-network-online' <<<"$gen" || { echo "FAIL: quadlet adds no network wait" >&2; exit 1; }
     echo "ok    ci.conf overrides the image (quadlet -dryrun shows $ci_image)"
     systemctl --user daemon-reload
     timeout 300 systemctl --user start main
@@ -98,7 +108,9 @@ case $1 in
     fi
     podman exec -u vscode main podman image exists quay.io/podman/hello ||
       { echo "FAIL: the inner image in main-podman is gone" >&2; exit 1; }
-    echo "ok    fresh container after a restart; the inner image is kept"
+    podman logs main 2>&1 | grep -q 'init: pruned the inner podman' ||
+      { echo "FAIL: init's prune of the inner podman didn't run" >&2; podman logs main >&2; exit 1; }
+    echo "ok    fresh container after a restart; the inner image is kept; init pruned the inner podman"
     # A reboot: /run/user/1000 starts empty, so Herdr's socket folder is gone until
     # its core starts. main must still start (the unit's ExecStartPre makes the folder).
     systemctl --user stop main
@@ -109,6 +121,16 @@ case $1 in
     healthy
     echo "ok    main starts after a reboot, before Herdr's core"
     ;;
+  # main starts healthy without Herdr: a missing hc must not block it.
+  hc-missing)
+    mv ~/.local/bin/herdr-core ~/.local/bin/herdr-core.away
+    trap 'mv ~/.local/bin/herdr-core.away ~/.local/bin/herdr-core 2>/dev/null || true' EXIT
+    systemctl --user restart main
+    healthy
+    echo "ok    main starts healthy with hc missing"
+    mv ~/.local/bin/herdr-core.away ~/.local/bin/herdr-core
+    trap - EXIT
+    ;;
   # podman-auto-update.service with a new image under the same name: main runs it.
   update)
     old=$(main_image)
@@ -117,6 +139,7 @@ case $1 in
     [ "$new" != "$old" ] || { echo "FAIL: the test image didn't change" >&2; exit 1; }
     systemctl --user start podman-auto-update.service
     [ "$(main_image)" = "$new" ] || { echo "FAIL: main doesn't run the new image" >&2; exit 1; }
+    expect_chezmoi_failed
     healthy
     echo "ok    auto-update moved main to the new image"
     ;;
@@ -134,8 +157,25 @@ case $1 in
     journalctl --user -u podman-auto-update.service -n 30 --no-pager -o cat | grep -q 'rolled back' ||
       { echo "FAIL: no 'rolled back' in the output" >&2; exit 1; }
     [ "$(main_image)" = "$good" ] || { echo "FAIL: main isn't back on the previous image" >&2; exit 1; }
+    expect_chezmoi_failed
     healthy
     echo "ok    broken image: update failed, main is back on the previous image and healthy"
+    ;;
+  # chezmoi-update.service fails: it shows as failed, and the update runs anyway.
+  chezmoi-fails)
+    d=~/.config/systemd/user/chezmoi-update.service.d
+    mkdir -p "$d"
+    printf '[Service]\nExecStart=\nExecStart=/bin/false\n' > "$d/ci-fail.conf"
+    systemctl --user daemon-reload
+    since=$(date '+%Y-%m-%d %H:%M:%S')
+    systemctl --user start podman-auto-update.service ||
+      { echo "FAIL: podman-auto-update.service failed because chezmoi-update did" >&2; exit 1; }
+    expect_chezmoi_failed
+    journalctl --user -u podman-auto-update.service --since "$since" --no-pager -o cat | grep -q 'POLICY' ||
+      { echo "FAIL: auto-update didn't run (no table in its journal)" >&2; exit 1; }
+    rm -rf "$d"; systemctl --user daemon-reload; systemctl --user reset-failed chezmoi-update.service
+    healthy
+    echo "ok    chezmoi-update failed, podman auto-update ran anyway"
     ;;
   timer)
     systemctl --user is-enabled podman-auto-update.timer

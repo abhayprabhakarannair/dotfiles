@@ -1,0 +1,12 @@
+# The latest dotfiles on mephisto itself: `dev`, main.container and these units would
+# stay as they were at the last manual `chezmoi update`. Its own unit, so a failure
+# shows as its own failed unit and blocks nothing: podman-auto-update.service only
+# Wants= it. Run by podman-auto-update.service before the weekly update.
+[Unit]
+Description=chezmoi update: the latest dotfiles
+Wants=podman-user-wait-network-online.service
+After=podman-user-wait-network-online.service
+
+[Service]
+Type=oneshot
+ExecStart=chezmoi update --no-tty --force
