@@ -59,6 +59,17 @@ case $1 in
       echo "FAIL: /run/user/1000 kept its contents across a restart" >&2; exit 1
     fi
     echo "ok    runtime folder is fresh after a restart"
+    # A reboot: /run/user/1000 starts empty, so Herdr's socket folder is gone until
+    # its core starts. podman-restart (with our drop-in) must still start main.
+    podman stop -t5 main >/dev/null
+    ~/.local/bin/hc server stop >/dev/null
+    rm -rf /run/user/1000/herdr-core
+    dropin=$repo/dot_config/systemd/user/podman-restart.service.d/herdr-core.conf
+    [ ! -e "$dropin" ] || sed -n 's/^ExecStartPre=//p' "$dropin" | sed "s|%t|$XDG_RUNTIME_DIR|g" | sh -e
+    podman start main >/dev/null   # podman-restart's start (main was stopped by hand here)
+    ~/.local/bin/hc server start >/dev/null
+    sleep 2
+    echo "ok    main starts after a reboot, before Herdr's core"
     ;;
   # `dev` and `dev --rebuild` themselves, as on mephisto: mise's devcontainer CLI,
   # ~/Projects, and the image pulled from a registry (a local one here).
