@@ -48,6 +48,8 @@ jobs:
       packages: write
     env:
       IMAGE: ghcr.io/${{ github.repository_owner }}/dotfiles/devcontainer
+      MEPHISTO: ghcr.io/${{ github.repository_owner }}/furnace/mephisto:latest
+      AS_ABHAY: sudo podman exec -u abhay -e HOME=/var/home/abhay -e XDG_RUNTIME_DIR=/run/user/1000 -w /var/home/abhay mephisto /ci/repo/devcontainer/tests/ci
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
@@ -62,58 +64,39 @@ jobs:
             --label "org.opencontainers.image.source=https://github.com/${{ github.repository }}" \
             -t "$IMAGE:latest" devcontainer/
 
-      # The runner as a stand-in for mephisto: rootless podman with abhay's ID range
-      # (furnace common/etc/subuid). Ubuntu's AppArmor blocks user namespaces for
-      # unconfined programs (podman inside the container), mephisto's Alma doesn't.
-      - name: Make the runner like mephisto
+      # A stand-in for mephisto: a container of its own OS image (furnace's, public),
+      # with the dev container run inside as abhay, the way `dev` does it: the same
+      # podman, uid and ID range. Not the runner's own podman (older, Ubuntu, uid 1001).
+      # Ubuntu's AppArmor blocks user namespaces for unconfined programs; Alma doesn't.
+      - name: Start a stand-in for mephisto
         run: |
-          podman --version
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          echo "$USER:524288:1048576" | sudo tee /etc/subuid /etc/subgid
-          podman system migrate
-          # What devcontainer.json mounts from ~ on mephisto (empty stand-ins here).
-          mkdir -p ~/.config/gh ~/.ssh ~/.config/devcontainers/main
-          touch ~/.ssh/github ~/.ssh/github.pub
-          cp -r dot_config/devcontainers/main/claude-code ~/.config/devcontainers/main/
-          # The real config, with two changes: this build's image, and the runner's
-          # uid (1001, not abhay's 1000) mapped to 1000 inside.
-          sed -e "s|\"image\": \"[^\"]*\"|\"image\": \"$IMAGE:latest\"|" \
-              -e 's|"--userns=keep-id"|"--userns=keep-id:uid=1000,gid=1000"|' \
-              dot_config/devcontainers/main/devcontainer.json > "$RUNNER_TEMP/devcontainer.json"
-          grep -E '"image"|keep-id' "$RUNNER_TEMP/devcontainer.json"
+          podman save -q -o "$RUNNER_TEMP/devcontainer.tar" "$IMAGE:latest"
+          sudo podman run -d --name mephisto --privileged --hostname mephisto \
+            -v "$GITHUB_WORKSPACE:/ci/repo:ro" -v "$RUNNER_TEMP:/ci/tmp:ro" \
+            -v mephisto-home:/var/home/abhay \
+            "$MEPHISTO" sleep infinity
+          sudo podman exec mephisto /ci/repo/devcontainer/tests/ci setup "$IMAGE:latest"
 
       - name: Create the container
-        run: |
-          npx -y "$DEVCONTAINER_CLI" up --docker-path podman \
-            --workspace-folder "$GITHUB_WORKSPACE" --config "$RUNNER_TEMP/devcontainer.json"
+        run: $AS_ABHAY up
 
       - name: Check it
-        run: |
-          npx -y "$DEVCONTAINER_CLI" exec --docker-path podman \
-            --workspace-folder "$GITHUB_WORKSPACE" --config "$RUNNER_TEMP/devcontainer.json" \
-            bash -lc devcontainer-check
+        run: $AS_ABHAY check
 
       - name: Testcontainers (Python)
-        run: |
-          npx -y "$DEVCONTAINER_CLI" exec --docker-path podman \
-            --workspace-folder "$GITHUB_WORKSPACE" --config "$RUNNER_TEMP/devcontainer.json" \
-            bash -lc 'python3 -m venv /tmp/tc && /tmp/tc/bin/pip install -q testcontainers &&
-                      /tmp/tc/bin/python devcontainer/tests/testcontainers_smoke.py'
+        run: $AS_ABHAY testcontainers
 
       # After a reboot podman-restart starts the container again, without any of the
       # devcontainer CLI's commands: the image's own start must bring podman back.
       - name: Check it again after a restart
         run: |
-          podman restart main
-          npx -y "$DEVCONTAINER_CLI" exec --docker-path podman \
-            --workspace-folder "$GITHUB_WORKSPACE" --config "$RUNNER_TEMP/devcontainer.json" \
-            bash -lc devcontainer-check
+          $AS_ABHAY restart
+          $AS_ABHAY check
 
       - name: Container logs
         if: failure()
-        run: |
-          podman logs main || true
-          podman exec main cat /tmp/podman-service.log || true
+        run: $AS_ABHAY logs || true
 
       # Fingerprint = every installed package (with version) + the image's files.
       # Same fingerprint as an image already published means nothing changed.
