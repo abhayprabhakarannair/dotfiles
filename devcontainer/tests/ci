@@ -105,7 +105,7 @@ case $1 in
 
     echo "== a volume that can't be renamed: refused, main stays"
     cp "$config" "$stub/config.bak"
-    sed -i 's|"mounts": \[|&\n    "type=volume,source=main-odd,target=/tmp/odd",|' "$config"
+    sed -i 's|"mounts": \[|&\n    "source=main-odd,readonly,target=/tmp/odd,type=volume",|' "$config"
     if out=$(~/.local/bin/dev --rebuild --force 2>&1); then
       echo "$out"; echo "rebuild went on with an unrenamed volume" >&2; exit 1
     fi
