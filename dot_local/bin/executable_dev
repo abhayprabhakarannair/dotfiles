@@ -5,7 +5,7 @@
 #   dev --rebuild    recreate the container on a fresh image (running agents stop),
 #                    only after a trial container passed devcontainer-check, and
 #                    not when the image and dotfiles are unchanged (--force);
-#                    dev-rebuild.timer runs it every Sunday at 03:30 IST
+#                    dev-rebuild.timer runs it every Saturday at 23:00 IST
 # The container: ~/.config/devcontainers/main/devcontainer.json
 set -euo pipefail
 

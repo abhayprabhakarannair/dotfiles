@@ -1,8 +1,8 @@
 [Unit]
-Description=Weekly dev container rebuild (after mephisto's OS update at 03:00, before Herdr's at 04:00)
+Description=Weekly dev container rebuild (Saturday night, apart from mephisto's OS update on Sunday 03:00)
 
 [Timer]
-OnCalendar=Sun *-*-* 03:30:00 Asia/Kolkata
+OnCalendar=Sat *-*-* 23:00:00 Asia/Kolkata
 Persistent=true
 
 [Install]

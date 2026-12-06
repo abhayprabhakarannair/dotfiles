@@ -12,7 +12,7 @@ export SOPS_AGE_SSH_PRIVATE_KEY_FILE="$HOME/.ssh/homelab"
 {{- end }}
 {{- if eq .chezmoi.hostname "mephisto" }}
 
-# mephisto only: in login shells, list failed user units (the Sunday update and rebuild
+# mephisto only: in login shells, list failed user units (the weekly updates and rebuild
 # fail quietly). The base image already lists failed system units. timeout: systemctl
 # can hang for a long time when the user manager is busy; || true: keep set -e shells alive.
 if [[ $- == *i* ]] && shopt -q login_shell; then
