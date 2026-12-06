@@ -33,7 +33,14 @@ started.
 - **Public repo, public image.** Never commit secrets, tokens, private keys, IPs or
   hostnames of private networks.
 - **Work through PRs only.** `main` is protected and wants signed commits. Branch,
-  push, open a PR, and wait for CI. Never merge your own PR: the owner merges.
+  push, open a PR, and wait for CI.
+- **Merging:** merge your own PR (squash) once CI is green, without waiting for the
+  owner. Big changes need the owner's OK first: say so in the PR and ping them
+  instead of merging. Big means any of: CI, publishing or signing
+  (`.github/`, keys, policy.json); rulesets, tokens or anyone's access; the dev
+  container's sandbox; boot, kargs, users, SSH or the network setup; anything that
+  changes how the owner works day to day; a redesign or a large rewrite. When unsure,
+  treat it as big.
 - **Don't widen your own access.** If you run inside the dev container, its config
   (`devcontainer.json`, `claude-code/managed-settings.json`) is deliberately outside
   `~/Projects`, so agents can't change their own sandbox. Propose changes to it in a
