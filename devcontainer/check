@@ -34,7 +34,18 @@ for c in git gh jq rg curl claude chezmoi podman docker; do
   check "$c" command -v "$c"
 done
 check "docker compose"             docker compose version
+check "claude runs"                claude --version
+# Self-update needs it: the binary is in the container's own files, not a volume.
+check "claude can update itself (versions/ is writable)" test -w ~/.local/share/claude/versions
 check "dotfiles applied (chezmoi verify)" chezmoi verify
+# The build's hostname isn't main's, so chezmoi is told (chezmoi.toml): without it
+# mephisto-only files (a `claude` that replaces the real one) land in the image.
+check "chezmoi data: hostname main, set in chezmoi.toml" bash -c 'grep -q "hostname = \"main\"" ~/.config/chezmoi/chezmoi.toml &&
+  test "$(chezmoi data --format json | jq -r .chezmoi.hostname)" = main'
+check "no mephisto-only files (~/.local/bin/claude is a link to the binary)" \
+  bash -c 'test -L ~/.local/bin/claude && test ! -e ~/.local/bin/dev'
+# Claude's own state belongs in the claude-shared mount, not in the image.
+check "no ~/.claude.json"          test ! -e ~/.claude.json
 
 echo "== Herdr (mephisto's, through the mounts)"
 check "hc runs (mephisto's binary)"  hc --version

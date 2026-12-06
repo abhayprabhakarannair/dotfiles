@@ -65,9 +65,5 @@
     "TZ": "Asia/Kolkata",
     // hc finds mephisto's core here (default session).
     "HC_SOCKET": "/run/host-herdr/default.sock"
-  },
-
-  // Once, when the container is created: Claude Code (Anthropic's native installer,
-  // updates itself), then these dotfiles.
-  "postCreateCommand": "curl -fsSL https://claude.ai/install.sh | bash && chezmoi init --apply --force abhayprabhakarannair"
+  }
 }

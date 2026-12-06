@@ -62,7 +62,8 @@ jobs:
         run: |
           podman build --pull=always \
             --label "org.opencontainers.image.source=https://github.com/${{ github.repository }}" \
-            -t "$IMAGE:latest" devcontainer/
+            --label "org.opencontainers.image.revision=${{ github.sha }}" \
+            -f devcontainer/Containerfile -t "$IMAGE:latest" .
 
       # A stand-in for mephisto: a container of its own OS image (furnace's, public),
       # with the dev container run inside as abhay, the way `dev` does it: the same
@@ -103,13 +104,15 @@ jobs:
         if: failure()
         run: $AS_ABHAY logs || true
 
-      # Fingerprint = every installed package (with version) + the image's files.
+      # Fingerprint = every installed package (with version) + the repo's files (the
+      # dotfiles are in the image) + Claude Code's version.
       # Same fingerprint as an image already published means nothing changed.
       - name: Fingerprint
         id: fp
         run: |
           fp=$( { podman run --rm --entrypoint rpm "$IMAGE:latest" -qa | sort
-                  git rev-parse HEAD:devcontainer; } | sha256sum | cut -c1-16 )
+                  git rev-parse 'HEAD^{tree}'
+                  podman run --rm --user vscode --entrypoint /home/vscode/.local/bin/claude "$IMAGE:latest" --version; } | sha256sum | cut -c1-16 )
           echo "fp=$fp" >> "$GITHUB_OUTPUT"
           if skopeo inspect --no-creds "docker://$IMAGE:fp-$fp" >/dev/null 2>&1; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
