@@ -17,6 +17,8 @@ It runs in a Herdr terminal, so it keeps going when you close the window, and it
 
 **The laptop only connects.** It has the Herdr desktop app (`curl -fsSL https://releases.herdr.dev/app/install.sh | sh`, then `hc machine add mephisto`; usage reports off with `"telemetry": false` in `~/.config/herdr-app/settings.json`). A Herdr terminal opened on the laptop's own machine runs on the laptop, outside the container: pick mephisto.
 
+**VS Code on the laptop** (extensions *Remote - SSH* and *Dev Containers*): Remote-SSH: Connect to Host → mephisto; in its Remote settings set `"dev.containers.dockerPath": "podman"`; then *Dev Containers: Attach to Running Container → main* and open `/var/home/abhay/Projects/<repo>` (Projects has the same path inside as on mephisto; `~` is the container's own home). Attach only: *Reopen in Container* or *Rebuild* would make a second container; rebuild with `dev --rebuild`.
+
 ## Setting up mephisto's home
 
 After a reinstall `/var/home` is empty (see [Reinstalling fresh](https://github.com/abhayprabhakarannair/furnace/blob/main/docs/mephisto.md#reinstalling-fresh-in-place) in furnace); everything else comes from the image. On mephisto:
