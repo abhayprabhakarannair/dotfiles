@@ -67,4 +67,12 @@ case $dir/ in "$projects"/*) ;; *) dir=$projects ;; esac
 pidfile=/tmp/dev-$$-$RANDOM.pid
 trap 'podman exec main sh -c "kill -HUP \$(cat $pidfile) 2>/dev/null; rm -f $pidfile" 2>/dev/null' EXIT
 trap 'exit 129' HUP INT TERM
-devcontainer exec "${opts[@]}" bash -lc 'echo $$ > "$1"; cd "$2" && shift 2 && exec "${@:-bash}"' dev "$pidfile" "$dir" "$@"
+# In a Herdr terminal: pass its identity in, so terminals that hc starts from in here
+# are this one's children (Herdr reports to it when they finish or need help). The
+# socket's path inside is different: see devcontainer.json.
+hcenv=()
+for v in HC_TERMINAL_ID HC_SCOPE HC_SESSION; do
+  [ -n "${!v-}" ] && hcenv+=(--remote-env "$v=${!v}")
+done
+[ -n "${HC_TERMINAL_SOCKET-}" ] && hcenv+=(--remote-env "HC_TERMINAL_SOCKET=/run/host-herdr/${HC_TERMINAL_SOCKET##*/}")
+devcontainer exec "${opts[@]}" "${hcenv[@]}" bash -lc 'echo $$ > "$1"; cd "$2" && shift 2 && exec "${@:-bash}"' dev "$pidfile" "$dir" "$@"

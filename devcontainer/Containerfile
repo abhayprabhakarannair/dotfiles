@@ -38,6 +38,9 @@ RUN echo vscode:100000:65536 > /etc/subuid \
 COPY containers.conf /etc/containers/containers.conf.d/50-devcontainer.conf
 COPY init /usr/local/bin/devcontainer-init
 COPY check /usr/local/bin/devcontainer-check
+# hc: mephisto's Herdr, mounted at /opt/host-bin by devcontainer.json (dangling in
+# the image itself, on purpose: the same version as mephisto's core, always).
+RUN ln -s /opt/host-bin/herdr-core /usr/local/bin/hc
 
 # Docker clients (docker, docker compose, Testcontainers) find podman's API here.
 # Testcontainers' cleanup container (Ryuk) doesn't work under rootless podman.

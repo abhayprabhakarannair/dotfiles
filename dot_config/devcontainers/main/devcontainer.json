@@ -29,7 +29,9 @@
   "workspaceMount": "source=${localWorkspaceFolder},target=${localWorkspaceFolder},type=bind",
   "workspaceFolder": "${localWorkspaceFolder}",
 
-  "initializeCommand": "mkdir -p ${localEnv:HOME}/.local/share/claude-shared",
+  // The folders mounted below exist even before Herdr's first start (the core makes
+  // its socket folder 0700 itself; mkdir -m 700 matches it).
+  "initializeCommand": "mkdir -p ${localEnv:HOME}/.local/share/claude-shared ${localEnv:HOME}/.local/bin && mkdir -p -m 700 /run/user/1000/herdr-core",
   "mounts": [
     // One Claude folder for every container: sign in once; skills, plugins, settings shared.
     "source=${localEnv:HOME}/.local/share/claude-shared,target=/home/vscode/.claude,type=bind",
@@ -45,12 +47,24 @@
     // /var/tmp, where builds and pulls stage files. Both on volumes: the container's
     // own files are an overlay, and podman can't put an overlay on an overlay.
     "source=main-podman,target=/home/vscode/.local/share/containers,type=volume",
-    "source=main-tmp,target=/var/tmp,type=volume"
+    "source=main-tmp,target=/var/tmp,type=volume",
+    // Herdr (hc), mephisto's: agents start terminals, helper agents and builds in it,
+    // and they show in the Herdr app and on the phone. This reaches past the container
+    // on purpose: whatever runs in a Herdr terminal runs on mephisto, as abhay (the
+    // owner's choice, 2026-12-06). The socket's folder, not the socket: it's made
+    // again when the core restarts. Read-only, so hc in here can't start a core of
+    // its own when mephisto's isn't running; it fails instead.
+    "source=/run/user/1000/herdr-core,target=/run/host-herdr,type=bind,readonly",
+    // mephisto's hc itself (/usr/local/bin/hc links to it), so it's always the same
+    // version as the core. The folder: `hc update` replaces the file.
+    "source=${localEnv:HOME}/.local/bin,target=/opt/host-bin,type=bind,readonly"
   ],
   "containerEnv": {
     "CLAUDE_CONFIG_DIR": "/home/vscode/.claude",
     // Your time, not UTC (the image's default): Claude Code's usage limits, logs, `date`.
-    "TZ": "Asia/Kolkata"
+    "TZ": "Asia/Kolkata",
+    // hc finds mephisto's core here (default session).
+    "HC_SOCKET": "/run/host-herdr/default.sock"
   },
 
   // Once, when the container is created: Claude Code (Anthropic's native installer,

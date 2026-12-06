@@ -31,6 +31,10 @@ case $1 in
         '"$repo"'/dot_config/devcontainers/main/devcontainer.json \
         > ~/.config/devcontainers/main/devcontainer.json
       grep "\"image\"" ~/.config/devcontainers/main/devcontainer.json
+      # Herdr, as on mephisto: its installer, into ~/.local/bin, and a running core
+      # that devcontainer-check reaches from inside.
+      curl -fsSL https://releases.herdr.dev/core/install.sh | sh
+      ~/.local/bin/hc server start
       podman --version' _ "$2"
     ;;
   up)             devcontainer up ;;
