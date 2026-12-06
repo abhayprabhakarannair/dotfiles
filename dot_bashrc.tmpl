@@ -10,9 +10,3 @@ command -v mise >/dev/null && eval "$(mise activate bash)"
 # daredevil only: sops decrypts homelab secrets with this machine's SSH key.
 export SOPS_AGE_SSH_PRIVATE_KEY_FILE="$HOME/.ssh/homelab"
 {{- end }}
-{{- if eq .chezmoi.hostname "main" }}
-
-# The main dev container: podman's API for $DOCKER_HOST, if it isn't running yet
-# (after a reboot the container starts without its postStartCommand).
-[ -x /etc/devcontainer-setup/podman-service ] && /etc/devcontainer-setup/podman-service
-{{- end }}

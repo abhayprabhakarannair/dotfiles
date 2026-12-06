@@ -1,9 +1,0 @@
-#!/usr/bin/env bash
-# Starts podman's Docker-compatible API at $DOCKER_HOST, if it isn't running.
-# Called on every container start (postStartCommand) and from ~/.bashrc, because
-# after a reboot podman-restart starts the container without postStartCommand.
-command -v podman >/dev/null || exit 0
-pgrep -u "$(id -u)" -f '^podman system service' >/dev/null && exit 0
-# /run is a fresh tmpfs on every start.
-sudo install -d -o "$(id -u)" -g "$(id -g)" -m 700 "$XDG_RUNTIME_DIR"
-setsid -f podman system service --time=0 >/tmp/podman-service.log 2>&1 </dev/null

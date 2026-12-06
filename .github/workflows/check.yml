@@ -4,12 +4,21 @@ on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: "47 18 * * *"  # daily (00:17 IST): Fedora updates for the dev container image
+  workflow_dispatch:
+
+# One run per branch at a time; a newer push cancels an older PR run.
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions: {}
 
 env:
   # Pinned by digest: a moved tag upstream can't change what runs here.
   GITLEAKS: ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+  DEVCONTAINER_CLI: "@devcontainers/cli@0.92.0"
 
 jobs:
   # Fail if any commit in the repo's history contains a secret. This repo is public.
@@ -27,3 +36,123 @@ jobs:
             -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' \
             -v "$PWD:/repo:ro,Z" "$GITLEAKS" git /repo --redact --no-banner --exit-code 1
 
+  # The main dev container: build its image, create the container the way `dev` does
+  # on mephisto (rootless podman, the real devcontainer.json), check it from inside,
+  # and (only on main, only if every check passed and something changed) publish.
+  devcontainer:
+    needs: secrets  # a failed secret scan stops everything, publishing included
+    runs-on: ubuntu-24.04-arm  # arm64, like mephisto
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/dotfiles/devcontainer
+      MEPHISTO: ghcr.io/${{ github.repository_owner }}/furnace/mephisto:latest
+      AS_ABHAY: sudo podman exec -u abhay -e HOME=/var/home/abhay -e XDG_RUNTIME_DIR=/run/user/1000 -w /var/home/abhay mephisto /ci/repo/devcontainer/tests/ci
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Install podman and skopeo
+        run: |
+          command -v podman && command -v skopeo || \
+            (sudo apt-get update && sudo apt-get install -y podman skopeo)
+
+      - name: Build
+        run: |
+          podman build --pull=always \
+            --label "org.opencontainers.image.source=https://github.com/${{ github.repository }}" \
+            -t "$IMAGE:latest" devcontainer/
+
+      # A stand-in for mephisto: a container of its own OS image (furnace's, public),
+      # with the dev container run inside as abhay, the way `dev` does it: the same
+      # podman, uid and ID range. Not the runner's own podman (older, Ubuntu, uid 1001).
+      # Ubuntu's AppArmor blocks user namespaces for unconfined programs; Alma doesn't.
+      - name: Start a stand-in for mephisto
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          podman save -q -o "$RUNNER_TEMP/devcontainer.tar" "$IMAGE:latest"
+          sudo podman run -d --name mephisto --privileged --hostname mephisto \
+            -v "$GITHUB_WORKSPACE:/ci/repo:ro" -v "$RUNNER_TEMP:/ci/tmp:ro" \
+            -v mephisto-home:/var/home/abhay \
+            "$MEPHISTO" sleep infinity
+          sudo podman exec mephisto /ci/repo/devcontainer/tests/ci setup "$IMAGE:latest"
+
+      - name: Create the container
+        run: $AS_ABHAY up
+
+      - name: Check it
+        run: $AS_ABHAY check
+
+      - name: Testcontainers (Python)
+        run: $AS_ABHAY testcontainers
+
+      # After a reboot podman-restart starts the container again, without any of the
+      # devcontainer CLI's commands: the image's own start must bring podman back.
+      - name: Check it again after a restart
+        run: |
+          $AS_ABHAY restart
+          $AS_ABHAY check
+
+      # `dev` and `dev --rebuild` as on mephisto: a trial container (main-next) is
+      # checked before main is replaced, and nothing of it is left behind.
+      - name: dev --rebuild
+        run: $AS_ABHAY rebuild
+
+      - name: Container logs
+        if: failure()
+        run: $AS_ABHAY logs || true
+
+      # Fingerprint = every installed package (with version) + the image's files.
+      # Same fingerprint as an image already published means nothing changed.
+      - name: Fingerprint
+        id: fp
+        run: |
+          fp=$( { podman run --rm --entrypoint rpm "$IMAGE:latest" -qa | sort
+                  git rev-parse HEAD:devcontainer; } | sha256sum | cut -c1-16 )
+          echo "fp=$fp" >> "$GITHUB_OUTPUT"
+          if skopeo inspect --no-creds "docker://$IMAGE:fp-$fp" >/dev/null 2>&1; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Unchanged since the published image (fp-$fp): nothing to publish." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish
+        if: github.ref == 'refs/heads/main' && steps.fp.outputs.changed == 'true'
+        env:
+          FP: ${{ steps.fp.outputs.fp }}
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | podman login ghcr.io -u "${{ github.actor }}" --password-stdin
+          podman tag "$IMAGE:latest" "$IMAGE:${{ github.sha }}" "$IMAGE:fp-$FP"
+          podman push "$IMAGE:${{ github.sha }}"
+          podman push "$IMAGE:fp-$FP"
+          podman push "$IMAGE:latest"   # last: mephisto only sees it once the rest is up
+          echo "Published $IMAGE:latest (fp-$FP)." >> "$GITHUB_STEP_SUMMARY"
+
+  # Keep the 10 newest image versions in GHCR; delete older ones.
+  cleanup:
+    needs: devcontainer
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      packages: write
+    steps:
+      - uses: actions/delete-package-versions@e5bc658cc4c965c472efe991f8beea3981499c55  # v5.0.0
+        with:
+          package-name: dotfiles/devcontainer
+          package-type: container
+          min-versions-to-keep: 10
+
+  # GitHub turns off scheduled workflows after 60 days without repo activity.
+  # Re-enabling this workflow through the API resets that timer, with no commits.
+  keepalive:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      actions: write
+    steps:
+      - name: Keep the daily schedule alive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/check.yml/enable"

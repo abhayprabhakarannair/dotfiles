@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# CI only: run the dev container the way mephisto does, inside a container of
+# mephisto's own OS image (furnace), as abhay: same podman, uid and ID range.
+#   ci setup <image>       as root: what mephisto's boot would have set up
+#   ci up | check | testcontainers | restart | rebuild | logs     as abhay
+set -euo pipefail
+
+repo=/ci/repo
+config=$HOME/.config/devcontainers/main/devcontainer.json
+devcontainer() {
+  npx -y @devcontainers/cli@0.92.0 "$1" --docker-path podman \
+    --workspace-folder "$repo" --config "$config" "${@:2}"
+}
+
+case $1 in
+  setup)
+    # The devcontainer CLI's Node (mise provides it on mephisto).
+    dnf -y -q install nodejs npm >/dev/null
+    # Done at boot on mephisto (tmpfiles, logind); there's no boot here.
+    install -d -o abhay -g abhay -m 700 /var/home/abhay /run/user/1000
+    getsubids abhay
+    # As abhay: the image, and what devcontainer.json mounts from ~ (empty
+    # stand-ins), and the real devcontainer.json with only this build's image.
+    runuser -u abhay -- env HOME=/var/home/abhay XDG_RUNTIME_DIR=/run/user/1000 bash -euc '
+      cd ~
+      podman load -q -i /ci/tmp/devcontainer.tar
+      mkdir -p ~/.config/gh ~/.ssh ~/.config/devcontainers/main ~/.local/share
+      touch ~/.ssh/github ~/.ssh/github.pub
+      cp -r '"$repo"'/dot_config/devcontainers/main/claude-code ~/.config/devcontainers/main/
+      sed "s|\"image\": \"[^\"]*\"|\"image\": \"$1\"|" \
+        '"$repo"'/dot_config/devcontainers/main/devcontainer.json \
+        > ~/.config/devcontainers/main/devcontainer.json
+      grep "\"image\"" ~/.config/devcontainers/main/devcontainer.json
+      podman --version' _ "$2"
+    ;;
+  up)             devcontainer up ;;
+  check)          devcontainer exec bash -lc devcontainer-check ;;
+  testcontainers) devcontainer exec bash -lc 'python3 -m venv /tmp/tc &&
+                    /tmp/tc/bin/pip install -q testcontainers &&
+                    /tmp/tc/bin/python devcontainer/tests/testcontainers_smoke.py' ;;
+  # After a reboot podman-restart starts it again, without the CLI's commands.
+  restart)        podman restart main ;;
+  # `dev` and `dev --rebuild` themselves, as on mephisto: mise's devcontainer CLI,
+  # ~/Projects, and the image pulled from a registry (a local one here).
+  rebuild)
+    export MISE_YES=1
+    mise use -g -q node@22 npm:@devcontainers/cli@0.92.0
+    podman run -d -q --name registry -p 127.0.0.1:5000:5000 docker.io/library/registry:3 >/dev/null
+    mkdir -p ~/.config/containers/registries.conf.d ~/.local/bin
+    printf '[[registry]]\nlocation = "localhost:5000"\ninsecure = true\n' \
+      > ~/.config/containers/registries.conf.d/ci.conf
+    img=localhost:5000/devcontainer:latest
+    podman tag "$(sed -n 's/^ *"image": *"\([^"]*\)".*/\1/p' "$config")" "$img"
+    podman push -q "$img"
+    sed -i "s|\"image\": \"[^\"]*\"|\"image\": \"$img\"|" "$config"
+    install -m 755 "$repo/dot_local/bin/executable_dev" ~/.local/bin/dev
+    podman rm -f main >/dev/null   # the one `ci up` made; `dev` makes its own
+    echo "== dev (creates main)";     ~/.local/bin/dev true
+    echo "== dev --rebuild";          ~/.local/bin/dev --rebuild
+    echo "== dev devcontainer-check"; ~/.local/bin/dev devcontainer-check
+    echo "== left behind?"
+    podman ps -a --format '{{.Names}}' | grep -x main-next && { echo "main-next left behind" >&2; exit 1; }
+    podman volume exists main-next-podman && { echo "main-next-podman left behind" >&2; exit 1; }
+    echo "nothing: ok"
+    ;;
+  logs)           podman logs main; podman exec main cat /tmp/podman-service.log ;;
+  *) echo "usage: ci setup <image> | up | check | testcontainers | restart | rebuild | logs" >&2; exit 2 ;;
+esac

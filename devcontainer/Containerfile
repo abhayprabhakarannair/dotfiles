@@ -1,0 +1,58 @@
+# The main dev container's image: Fedora, with podman inside for containers
+# (docker, docker compose, Testcontainers). Built, checked and published by
+# .github/workflows/check.yml; used by dot_config/devcontainers/main/devcontainer.json.
+# Build from the repo root: podman build -t devcontainer devcontainer/
+FROM registry.fedoraproject.org/fedora:45
+
+RUN dnf -y install --setopt=install_weak_deps=False \
+      podman podman-docker docker-compose passt fuse-overlayfs catatonit nftables \
+      shadow-utils libcap sudo \
+      chezmoi git gh jq ripgrep fd-find curl wget2-wget less nano vim-minimal \
+      openssh-clients procps-ng which findutils diffutils file tar unzip zip tree \
+      iproute iputils hostname bash-completion python3 make \
+ && dnf clean all \
+ && rm -rf /var/cache/* /var/log/*
+
+# You, as on mephisto: uid 1000, sudo without a password. Folders that the mounts
+# in devcontainer.json land in exist already, so they stay yours, not root's.
+RUN useradd --uid 1000 --user-group --shell /bin/bash vscode \
+ && echo 'vscode ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/vscode \
+ && chmod 440 /etc/sudoers.d/vscode \
+ && install -d -o vscode -g vscode -m 700 /home/vscode/.ssh \
+ && install -d -o vscode -g vscode /home/vscode/.config /home/vscode/.claude \
+      /home/vscode/.local /home/vscode/.local/bin /home/vscode/.local/share \
+      /home/vscode/.local/share/containers
+
+# Podman inside, rootless as vscode:
+# - Its containers' IDs, which must exist in this container: mephisto gives it
+#   1048576 (furnace common/etc/subuid), so 100000-165535 fits.
+# - newuidmap/newgidmap with file capabilities, not setuid: in a rootless container
+#   root lacks CAP_SYS_ADMIN, so the kernel would refuse a setuid one's writes.
+# - `docker` is podman (podman-docker); nodocker silences its notice.
+RUN echo vscode:100000:65536 > /etc/subuid \
+ && echo vscode:100000:65536 > /etc/subgid \
+ && chmod u-s /usr/bin/newuidmap /usr/bin/newgidmap \
+ && setcap cap_setuid=ep /usr/bin/newuidmap \
+ && setcap cap_setgid=ep /usr/bin/newgidmap \
+ && touch /etc/containers/nodocker
+COPY containers.conf /etc/containers/containers.conf.d/50-devcontainer.conf
+COPY init /usr/local/bin/devcontainer-init
+COPY check /usr/local/bin/devcontainer-check
+
+# Docker clients (docker, docker compose, Testcontainers) find podman's API here.
+# Testcontainers' cleanup container (Ryuk) doesn't work under rootless podman.
+ENV XDG_RUNTIME_DIR=/run/user/1000 \
+    DOCKER_HOST=unix:///run/user/1000/podman/podman.sock \
+    TESTCONTAINERS_RYUK_DISABLED=true
+
+# Every tool the setup (postCreateCommand), devcontainer-init and devcontainer-check
+# use must be here: a missing one fails the build, not the container.
+RUN for c in bash sudo curl chezmoi git gh jq rg hostname podman docker getcap getsubids \
+             newuidmap newgidmap pgrep python3 \
+             /usr/libexec/docker/cli-plugins/docker-compose /usr/libexec/catatonit/catatonit; do \
+      command -v "$c" >/dev/null || { echo "missing: $c" >&2; exit 1; }; \
+    done
+
+# On every start (a reboot too): the runtime folder and podman's API, then wait.
+# catatonit reaps orphaned processes and passes stop signals on.
+ENTRYPOINT ["/usr/libexec/catatonit/catatonit", "--", "/usr/local/bin/devcontainer-init"]

@@ -7,8 +7,9 @@ StartLimitBurst=4
 
 [Service]
 Type=oneshot
-# `dev --rebuild` pulls the image first and stops if that fails, so the old
-# container stays. If it fails later, retry: the next `dev` or `claude` would too.
+# `dev --rebuild` pulls the image, then builds and checks a trial container
+# (main-next); if either fails, main stays as it is. Retry: a download or a
+# check can fail for a moment (network).
 ExecStart=%h/.local/bin/dev --rebuild
 Restart=on-failure
 RestartSec=15min

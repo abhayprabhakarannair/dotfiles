@@ -12,7 +12,8 @@ It runs in a Herdr terminal, so it keeps going when you close the window, and it
 
 - `dev`: a shell in the container. Do git work there, not on mephisto directly (a git hook planted in a repo would run as you). New repo: `gh repo clone abhayprabhakarannair/<name>` inside `dev`.
 - `dev --rebuild`: recreates the container on a fresh image (running agents stop). It runs on its own every Sunday: see *When the container is rebuilt*.
-- Containers inside the container: `podman`, `docker` (podman under that name), `docker compose`, and Testcontainers (through `$DOCKER_HOST`) all work, including furnace's image builds and checks. They run in the container's own rootless podman, separate from mephisto's: nothing in there can start containers on mephisto itself. Images stay in the `main-containers` volume across rebuilds (`podman volume rm main-containers` on mephisto clears them, after `podman rm -f main`). Memory/CPU limits (`--memory`, `--cpus`) aren't available for these inner containers. Setup: `~/.config/devcontainers/main/setup/`.
+- Containers inside the container: `podman`, `docker` (podman under that name), `docker compose`, and Testcontainers (through `$DOCKER_HOST`) all work, including furnace's image builds and checks. They run in the container's own rootless podman, separate from mephisto's: nothing in there can start containers on mephisto itself. Images stay in the `main-podman` volume across rebuilds (`podman volume rm main-podman` on mephisto clears them, after `podman rm -f main`). Memory/CPU limits (`--memory`, `--cpus`) aren't available for these inner containers.
+- The image: Fedora, from [`devcontainer/`](../devcontainer/) in this repo. CI builds it, creates a container from it the way `dev` does, runs `devcontainer-check` inside (tools, dotfiles, podman, compose, a published port, a Testcontainers test, and again after a restart), and publishes `ghcr.io/abhayprabhakarannair/dotfiles/devcontainer:latest` only if all of it passes. Every PR, and daily for Fedora updates. Run the check yourself: `dev devcontainer-check`.
 - Updates on their own, every Sunday (IST): the OS at 03:00 (furnace), the container at 03:30 (`dev-rebuild` timer), Herdr at 04:00 (`hc update` timer). Claude Code updates itself.
 
 **The laptop only connects.** It has the Herdr desktop app (`curl -fsSL https://releases.herdr.dev/app/install.sh | sh`, then `hc machine add mephisto`; usage reports off with `"telemetry": false` in `~/.config/herdr-app/settings.json`). A Herdr terminal opened on the laptop's own machine runs on the laptop, outside the container: pick mephisto.
@@ -21,11 +22,11 @@ It runs in a Herdr terminal, so it keeps going when you close the window, and it
 
 ## When the container is rebuilt
 
-Every Sunday at 03:30 IST, `dev-rebuild.timer` runs `dev --rebuild`: a fresh Ubuntu and gh, and the latest dotfiles from `main` (the container gets its own copy only when it's created). Running agents stop; the 03:00 OS update stops them anyway whenever it reboots. If the image download fails, the old container stays; any other failure is retried every 15 minutes, up to 4 tries.
+Every Sunday at 03:30 IST, `dev-rebuild.timer` runs `dev --rebuild`: the newest published image (Fedora updates, checked by CI), and the latest dotfiles from `main` (the container gets its own copy only when it's created). First it creates a trial container, `main-next`, next to `main` and runs `devcontainer-check` in it; only if that passes does it replace `main` (running agents stop then; the 03:00 OS update stops them anyway whenever it reboots), check `main` too, and delete images no longer used. If the download or the trial fails, `main` stays as it is. Failures are retried every 15 minutes, up to 4 tries; see them with `journalctl --user -u dev-rebuild.service`.
 
 Rebuild by hand (`dev --rebuild`, when no agents are running) only for a change that can't wait until Sunday:
 
-- you changed `devcontainer.json` (image, mounts, features, `postCreateCommand`): it's read only when the container is created;
+- you changed `devcontainer.json` (image, mounts, `postCreateCommand`): it's read only when the container is created;
 - a dotfiles change (bash, git) that agents need now.
 
 Not needed for: files in `~/Projects`, Claude's rules in `claude-code/` (mounted live), Claude Code updates, docs, or a reboot (the container restarts by itself).

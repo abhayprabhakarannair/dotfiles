@@ -2,7 +2,8 @@
 # dev: run a command in the main dev container, in the folder you're in.
 #   dev              a shell
 #   dev claude       Claude Code
-#   dev --rebuild    recreate the container on a fresh image (running agents stop);
+#   dev --rebuild    recreate the container on a fresh image (running agents stop),
+#                    only after a trial container passed devcontainer-check;
 #                    dev-rebuild.timer runs it every Sunday at 03:30 IST
 # The container: ~/.config/devcontainers/main/devcontainer.json
 set -euo pipefail
@@ -16,8 +17,35 @@ devcontainer() { mise -C "$HOME" exec -- devcontainer "$@"; }
 mkdir -p "$projects"
 
 if [ "${1-}" = --rebuild ]; then
-  podman pull "$(sed -n 's/^ *"image": *"\([^"]*\)".*/\1/p' "$config")"
-  devcontainer up "${opts[@]}" --remove-existing-container --build-no-cache >/dev/null
+  # 1. The newest image. If it can't be pulled, stop here: main stays as it is.
+  podman pull -q "$(sed -n 's/^ *"image": *"\([^"]*\)".*/\1/p' "$config")" >/dev/null
+
+  # 2. A trial container next to main, which keeps running: the same config, but
+  #    named main-next, with its own podman volume (two containers' podman on one
+  #    volume would reset each other's state). It must pass devcontainer-check.
+  trial=$(mktemp -d)
+  trap 'podman rm -f main-next >/dev/null 2>&1; podman volume rm -f main-next-podman >/dev/null 2>&1; rm -rf "$trial"' EXIT
+  sed -e 's/"--name=main"/"--name=main-next"/' -e 's/source=main-podman,/source=main-next-podman,/' \
+    "$config" > "$trial/devcontainer.json"
+  topts=(--docker-path podman --workspace-folder "$projects" --config "$trial/devcontainer.json")
+  echo "Trying the new container (main-next)..."
+  if ! devcontainer up "${topts[@]}" --remove-existing-container >/dev/null ||
+     ! devcontainer exec "${topts[@]}" bash -lc devcontainer-check; then
+    echo "The new container failed (see above). main is unchanged." >&2
+    exit 1
+  fi
+  podman rm -f main-next >/dev/null
+
+  # 3. Passed: replace main the same way, and check it too.
+  echo "Replacing main..."
+  devcontainer up "${opts[@]}" --remove-existing-container >/dev/null
+  if ! devcontainer exec "${opts[@]}" bash -lc devcontainer-check; then
+    echo "main was rebuilt but fails its checks (see above)." >&2
+    exit 1
+  fi
+
+  # 4. Images no longer used: the previous image, once `latest` moved on.
+  podman image prune -f >/dev/null
   echo "main dev container rebuilt."
   exit
 fi
