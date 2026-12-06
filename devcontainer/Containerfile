@@ -9,7 +9,7 @@ RUN dnf -y install --setopt=install_weak_deps=False \
       shadow-utils libcap sudo \
       chezmoi git gh jq ripgrep fd-find curl wget2-wget less nano vim-minimal \
       openssh-clients procps-ng which findutils diffutils file tar unzip zip tree \
-      iproute iputils bash-completion python3 make \
+      iproute iputils hostname bash-completion python3 make \
  && dnf clean all \
  && rm -rf /var/cache/* /var/log/*
 
@@ -47,7 +47,7 @@ ENV XDG_RUNTIME_DIR=/run/user/1000 \
 
 # Every tool the setup (postCreateCommand), devcontainer-init and devcontainer-check
 # use must be here: a missing one fails the build, not the container.
-RUN for c in bash sudo curl chezmoi git gh jq rg podman docker getcap getsubids \
+RUN for c in bash sudo curl chezmoi git gh jq rg hostname podman docker getcap getsubids \
              newuidmap newgidmap pgrep python3 \
              /usr/libexec/docker/cli-plugins/docker-compose /usr/libexec/catatonit/catatonit; do \
       command -v "$c" >/dev/null || { echo "missing: $c" >&2; exit 1; }; \

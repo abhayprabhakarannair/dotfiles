@@ -25,7 +25,7 @@ trap cleanup EXIT
 echo "== you"
 check "user vscode, uid 1000"      test "$(id -un):$(id -u)" = vscode:1000
 check "sudo without a password"    sudo -n true
-check "hostname main"              test "$(hostname)" = main
+check "hostname main"              test "$(uname -n)" = main
 check "home folders are yours"     test -O ~ -a -O ~/.ssh -a -O ~/.config -a -O ~/.local/share/containers
 
 echo "== tools"
