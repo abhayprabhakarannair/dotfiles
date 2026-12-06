@@ -47,4 +47,4 @@ ENV XDG_RUNTIME_DIR=/run/user/1000 \
 
 # On every start (a reboot too): the runtime folder and podman's API, then wait.
 # catatonit reaps orphaned processes and passes stop signals on.
-ENTRYPOINT ["/usr/bin/catatonit", "--", "/usr/local/bin/devcontainer-init"]
+ENTRYPOINT ["/usr/libexec/catatonit/catatonit", "--", "/usr/local/bin/devcontainer-init"]

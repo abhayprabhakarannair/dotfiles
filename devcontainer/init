@@ -5,7 +5,7 @@ set -u
 
 user=vscode
 sudo -n install -d -o "$user" -g "$user" -m 700 "$XDG_RUNTIME_DIR"
-as_user=(); [ "$(id -u)" = 0 ] && as_user=(runuser -u "$user" --)
+as_user=(); [ "$(id -u)" = 0 ] && as_user=(sudo -u "$user" env XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR")
 
 # podman's API; started again if it ever exits.
 ( while :; do
