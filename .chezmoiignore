@@ -7,4 +7,6 @@ docs
 # and Herdr: `claude` into the container, weekly `hc update`.
 .local/bin/claude
 .config/systemd
+# and podman: events to a file, not the journal.
+.config/containers
 {{- end }}

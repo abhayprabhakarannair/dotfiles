@@ -16,6 +16,7 @@ sh -c "$(curl -fsLS get.chezmoi.io)" -- init --apply abhayprabhakarannair
 | tools (mise), per machine | `dot_config/mise/` |
 | mephisto: the main dev container, and `dev` to use it | `dot_config/devcontainers/main/`, `dot_local/bin/executable_dev` |
 | mephisto: `claude` runs `dev claude` in a Herdr terminal; weekly `hc update` (Herdr) and container rebuild | `dot_local/bin/executable_claude`, `dot_config/systemd/user/`, `.chezmoiscripts/` |
+| mephisto: podman's events go to a file, not the journal | `dot_config/containers/containers.conf` |
 
 Day to day:
 
