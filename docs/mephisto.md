@@ -39,6 +39,8 @@ Not needed for: files in `~/Projects`, Claude's rules in `claude-code/` (mounted
 
 Check it: `systemctl --user list-timers dev-rebuild.timer` (next run), `systemctl --user status dev-rebuild.service` (last result), `journalctl --user -u dev-rebuild.service` (its output).
 
+If the 03:00 OS update reboots mephisto while the 03:30 rebuild is running, the rebuild dies without a retry. The timer also runs 20 minutes after every boot, so it catches up then (and does nothing if the image and dotfiles are unchanged). After 4 failed tries in 12 hours the service stays `failed` until the next run.
+
 ## Setting up mephisto's home
 
 After a reinstall `/var/home` is empty (see [Reinstalling fresh](https://github.com/abhayprabhakarannair/furnace/blob/main/docs/mephisto.md#reinstalling-fresh-in-place) in furnace); everything else comes from the image. On mephisto:
