@@ -18,7 +18,6 @@ permissions: {}
 env:
   # Pinned by digest: a moved tag upstream can't change what runs here.
   GITLEAKS: ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
-  DEVCONTAINER_CLI: "@devcontainers/cli@0.92.0"
 
 jobs:
   # Fail if any commit in the repo's history contains a secret. This repo is public.
@@ -36,8 +35,9 @@ jobs:
             -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' \
             -v "$PWD:/repo:ro,Z" "$GITLEAKS" git /repo --redact --no-banner --exit-code 1
 
-  # The main dev container: build its image, create the container the way `dev` does
-  # on mephisto (rootless podman, the real devcontainer.json), check it from inside,
+  # The main dev container: build its image, run it the way mephisto does (rootless
+  # podman, the real Quadlet unit, systemd's user session), check it from inside, update
+  # and roll it back with podman-auto-update,
   # and (only on main, only if every check passed and something changed) publish.
   devcontainer:
     needs: secrets  # a failed secret scan stops everything, publishing included
@@ -49,6 +49,7 @@ jobs:
     env:
       IMAGE: ghcr.io/${{ github.repository_owner }}/dotfiles/devcontainer
       MEPHISTO: ghcr.io/${{ github.repository_owner }}/furnace/mephisto:latest
+      AS_ABHAY_SH: sudo podman exec -u abhay -e HOME=/var/home/abhay -e XDG_RUNTIME_DIR=/run/user/1000 -w /var/home/abhay mephisto
       AS_ABHAY: sudo podman exec -u abhay -e HOME=/var/home/abhay -e XDG_RUNTIME_DIR=/run/user/1000 -w /var/home/abhay mephisto /ci/repo/devcontainer/tests/ci
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -66,18 +67,55 @@ jobs:
             -f devcontainer/Containerfile -t "$IMAGE:latest" .
 
       # A stand-in for mephisto: a container of its own OS image (furnace's, public),
-      # with the dev container run inside as abhay, the way `dev` does it: the same
-      # podman, uid and ID range. Not the runner's own podman (older, Ubuntu, uid 1001).
-      # Ubuntu's AppArmor blocks user namespaces for unconfined programs; Alma doesn't.
+      # booted with systemd as PID 1 and abhay's user session, with the dev container
+      # run inside as abhay by the real Quadlet unit: the same podman, uid and ID range.
+      # Not the runner's own podman (older, Ubuntu, uid 1001).
+      # Ubuntu's AppArmor blocks user namespaces for unconfined programs (Alma doesn't),
+      # and its profiles attach by path to programs inside the stand-in too (unix_chkpwd
+      # can't look up abhay, so user@1000 fails). mephisto has no AppArmor: unload
+      # them all on this throwaway runner, and check that none is enforcing.
       - name: Start a stand-in for mephisto
         run: |
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          sudo aa-teardown || true   # prints harmless "printf: I/O error" lines
+          # aa-teardown leaves the profiles listed, all "unconfined": none may be enforcing.
+          sudo aa-status | grep ' profiles are in ' || true   # diagnostics
+          active=$(sudo aa-status | sed -n 's/^\([0-9]*\) profiles are in \(enforce\|complain\|prompt\|kill\|mixed\) mode\./\1/p' | paste -sd+ | bc)
+          if [ "${active:-x}" != 0 ]; then
+            echo "AppArmor profiles are still active (count: ${active:-unknown})" >&2; sudo aa-status; exit 1
+          fi
           podman save -q -o "$RUNNER_TEMP/devcontainer.tar" "$IMAGE:latest"
-          sudo podman run -d --name mephisto --privileged --hostname mephisto \
+          sudo podman run -d --name mephisto --privileged --systemd=always --hostname mephisto \
             -v "$GITHUB_WORKSPACE:/ci/repo:ro" -v "$RUNNER_TEMP:/ci/tmp:ro" \
             -v mephisto-home:/var/home/abhay \
-            "$MEPHISTO" sleep infinity
+            "$MEPHISTO" /sbin/init
+          # systemd's bus isn't there for the first moments after start; then wait until
+          # boot has finished (degraded is normal here: see the failed units below).
+          for i in $(seq 120); do
+            state=$(sudo podman exec mephisto systemctl is-system-running 2>&1 || true)
+            case $state in degraded|running) break ;; esac
+            sleep 1
+          done
+          echo "system: $state"
+          case $state in degraded|running) ;; *) echo "boot didn't finish: $state" >&2; exit 1 ;; esac
+          # In a container these units fail anyway: bootloader, clock and greenboot.
+          # Any other failed unit is a real problem.
+          sudo podman exec mephisto systemctl --failed --no-pager --plain --no-legend | tee "$RUNNER_TEMP/failed.txt"
+          unexpected=$(awk '{print $1}' "$RUNNER_TEMP/failed.txt" | grep -vx -e bootloader-update.service -e chronyd.service -e greenboot-grub-sync.service || true)
+          if [ -n "$unexpected" ]; then echo "unexpected failed units: $unexpected" >&2; exit 1; fi
+          # The home is a fresh volume (root's): the user manager needs it as abhay's. On
+          # mephisto, sysusers/tmpfiles do it. Then linger, as on mephisto, and start
+          # user@1000 (its try at boot failed: no home yet).
+          sudo podman exec mephisto install -d -o abhay -g abhay -m 700 /var/home/abhay
+          sudo podman exec mephisto loginctl enable-linger abhay
+          sudo podman exec mephisto systemctl reset-failed user@1000.service
+          sudo podman exec mephisto systemctl start user@1000.service
+          sudo podman exec mephisto systemctl is-active user@1000.service
           sudo podman exec mephisto /ci/repo/devcontainer/tests/ci setup "$IMAGE:latest"
+          # abhay's own manager: running, or degraded with no failed user unit.
+          state=$($AS_ABHAY_SH systemctl --user is-system-running --wait || true)
+          echo "user manager: $state"
+          case $state in running) ;; degraded) test -z "$($AS_ABHAY_SH systemctl --user --failed --plain --no-legend)" ;; *) false ;; esac
 
       - name: Create the container
         run: $AS_ABHAY up
@@ -88,17 +126,31 @@ jobs:
       - name: Testcontainers (Python)
         run: $AS_ABHAY testcontainers
 
-      # After a reboot podman-restart starts the container again, without any of the
-      # devcontainer CLI's commands: the image's own start must bring podman back.
+      # Quadlet makes a fresh container on every start: files in the container are gone,
+      # the inner podman's images (a volume) stay, and main starts before Herdr's core.
       - name: Check it again after a restart
         run: |
           $AS_ABHAY restart
           $AS_ABHAY check
 
-      # `dev` and `dev --rebuild` as on mephisto: a trial container (main-next) is
-      # checked before main is replaced, and nothing of it is left behind.
-      - name: dev --rebuild
-        run: $AS_ABHAY rebuild
+      # Herdr isn't main's: main starts healthy without hc.
+      - name: Start without Herdr
+        run: $AS_ABHAY hc-missing
+
+      # podman-auto-update.service: a new image replaces main's; a broken one fails the
+      # unit and main is rolled back. The weekly timer is set up as intended.
+      - name: Update to a new image
+        run: $AS_ABHAY update
+
+      - name: Roll back from a broken image
+        run: $AS_ABHAY rollback
+
+      # chezmoi-update.service failing shows on its own and blocks nothing.
+      - name: chezmoi update fails, the update runs anyway
+        run: $AS_ABHAY chezmoi-fails
+
+      - name: Weekly timer
+        run: $AS_ABHAY timer
 
       - name: Container logs
         if: failure()

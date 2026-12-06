@@ -14,8 +14,8 @@ sh -c "$(curl -fsLS get.chezmoi.io)" -- init --apply abhayprabhakarannair
 | ssh: GitHub and defaults; this machine's hosts come from `~/.ssh/config.local` (not in git) | `private_dot_ssh/` |
 | bash (`~/.bash_profile` just loads `~/.bashrc`) | `dot_bashrc.tmpl`, `dot_bash_profile` |
 | tools (mise), per machine | `dot_config/mise/` |
-| mephisto: the main dev container, and `dev` to use it | `dot_config/devcontainers/main/`, `dot_local/bin/executable_dev` |
-| mephisto: `claude` runs `dev claude` in a Herdr terminal; weekly `hc update` (Herdr) and container rebuild | `dot_local/bin/executable_claude`, `dot_config/systemd/user/`, `.chezmoiscripts/` |
+| mephisto: the main dev container, and `dev` to use it | `dot_config/containers/systemd/main.container`, `dot_config/devcontainers/main/claude-code/`, `dot_local/bin/executable_dev` |
+| mephisto: `claude` runs `dev claude` in a Herdr terminal; weekly `hc update` (Herdr) and container update (`podman auto-update`) | `dot_local/bin/executable_claude`, `dot_config/systemd/user/`, `.chezmoiscripts/` |
 | mephisto: podman's events go to a file, not the journal | `dot_config/containers/containers.conf` |
 
 Day to day:

@@ -1,0 +1,98 @@
+# Main dev container on mephisto: every repo in ~/Projects, with Claude Code and GitHub.
+# Use it through `dev` (~/.local/bin/dev). This file lives outside ~/Projects on
+# purpose: agents can't edit their own container to give themselves more access.
+# podman's Quadlet turns it into main.service (a user unit); podman-auto-update.service
+# swaps the image weekly and rolls back if the new one doesn't come up healthy.
+[Unit]
+Description=Main dev container
+
+[Container]
+# Fedora with podman, gh and the usual tools: devcontainer/ in this repo, built and
+# checked by CI. Published only when the checks pass. AutoUpdate=registry: the weekly
+# podman-auto-update.service pulls it and restarts main only if the digest moved.
+Image=ghcr.io/abhayprabhakarannair/dotfiles/devcontainer:latest
+AutoUpdate=registry
+ContainerName=main
+HostName=main
+# The image's own start (devcontainer-init: podman's API at $DOCKER_HOST) is its
+# entrypoint: no Exec= here. Quadlet creates the container afresh on every start.
+
+# Rootless podman: you're uid 1000 inside too, so files stay abhay's.
+UserNS=keep-id
+# Podman inside: fuse and tun for its storage and networks; SELinux labels off
+# and /proc unmasked so it can mount its containers' /proc; SYS_ADMIN because
+# podman's seccomp filter allows sethostname (every container gets its own
+# hostname) only with it. None of these reach past the container: it's still
+# rootless, as abhay, so SYS_ADMIN counts only inside it.
+AddDevice=/dev/fuse
+AddDevice=/dev/net/tun
+AddCapability=SYS_ADMIN
+SecurityLabelDisable=true
+Unmask=ALL
+
+# ~/Projects sits at the same path inside as on mephisto, so Claude's history,
+# Herdr and `dev` agree on where each repo is.
+Volume=%h/Projects:%h/Projects
+# One Claude folder for every container: sign in once; skills, plugins, settings shared.
+Volume=%h/.local/share/claude-shared:/home/vscode/.claude
+# Claude's rules for containers (claude-code/managed-settings.json): no permission
+# prompts; every session on your phone via Remote Control, with push notifications.
+# Read-only. The folder, not the file: chezmoi replaces files atomically, so a bind
+# mount of one file goes stale.
+Volume=%h/.config/devcontainers/main/claude-code:/etc/claude-code:ro
+# GitHub: gh's login and mephisto's signing key. Read-only.
+Volume=%h/.config/gh:/home/vscode/.config/gh:ro
+Volume=%h/.ssh/github:/home/vscode/.ssh/github:ro
+Volume=%h/.ssh/github.pub:/home/vscode/.ssh/github.pub:ro
+# Podman inside: its images and containers, kept across restarts and image updates; and
+# /var/tmp, where builds and pulls stage files. Both on volumes: the container's
+# own files are an overlay, and podman can't put an overlay on an overlay.
+Volume=main-podman:/home/vscode/.local/share/containers
+Volume=main-tmp:/var/tmp
+# Herdr (hc), mephisto's: agents start terminals, helper agents and builds in it,
+# and they show in the Herdr app and on the phone. This reaches past the container
+# on purpose: whatever runs in a Herdr terminal runs on mephisto, as abhay (the
+# owner's choice, 2026-12-06). The socket's folder, not the socket: it's made
+# again when the core restarts. Read-only, so hc in here can't start a core of
+# its own when mephisto's isn't running; it fails instead.
+Volume=%t/herdr-core:/run/host-herdr:ro
+# mephisto's hc itself (/usr/local/bin/hc links to it), so it's always the same
+# version as the core. The folder: `hc update` replaces the file.
+Volume=%h/.local/bin:/opt/host-bin:ro
+
+Environment=CLAUDE_CONFIG_DIR=/home/vscode/.claude
+# Your time, not UTC (the image's default): Claude Code's usage limits, logs, `date`.
+Environment=TZ=Asia/Kolkata
+# hc finds mephisto's core here (default session).
+Environment=HC_SOCKET=/run/host-herdr/default.sock
+
+# Healthy = podman's API answers and claude runs: only what main owns. Herdr isn't
+# main's (a missing or broken hc must not block main or roll back a good image); CI's
+# devcontainer-check covers hc. The quick check; the full one is CI's gate. Notify=healthy: systemd calls main "started"
+# only once this passes, so a bad image fails the start and podman-auto-update rolls
+# back. The startup check, not HealthStartPeriod: failures during a start period
+# don't count, and the next try waits the full HealthInterval, so a broken image
+# would hang "activating" until the timeout instead of failing.
+HealthStartupCmd=sh -c 'podman --remote info >/dev/null && /home/vscode/.local/bin/claude --version'
+HealthStartupInterval=2s
+# 150 tries x 2 s: about 5 minutes, which init's prune of the inner podman may use.
+HealthStartupRetries=150
+HealthCmd=sh -c 'podman --remote info >/dev/null && /home/vscode/.local/bin/claude --version'
+HealthInterval=5m
+Notify=healthy
+
+[Service]
+# The folders mounted above exist even before Herdr's first start or after a reboot,
+# when %t is empty and crun would refuse to start main (the core makes its socket
+# folder 0700 itself; mkdir -m 700 matches it).
+ExecStartPre=/usr/bin/mkdir -p %h/Projects %h/.local/share/claude-shared %h/.local/bin
+ExecStartPre=/usr/bin/mkdir -p -m 700 %t/herdr-core
+# A first start may pull the image.
+TimeoutStartSec=900
+# No Restart=: it would race podman-auto-update's rollback, and a persistent failure
+# would restart forever (a failing start takes ~5 min, so StartLimitBurst never trips).
+# A crashed main stays down until the next `dev`, `claude` or reboot starts it.
+
+[Install]
+# Started at login, which linger makes the boot: `claude` opens right away.
+WantedBy=default.target

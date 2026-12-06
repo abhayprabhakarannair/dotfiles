@@ -2,127 +2,27 @@
 # dev: run a command in the main dev container, in the folder you're in.
 #   dev              a shell
 #   dev claude       Claude Code
-#   dev --rebuild    recreate the container on a fresh image (running agents stop),
-#                    only after a trial container passed devcontainer-check, and
-#                    not when the image and dotfiles are unchanged (--force);
-#                    dev-rebuild.timer runs it every Saturday at 23:00 IST
-# The container: ~/.config/devcontainers/main/devcontainer.json
+#   dev --rebuild    update now, as podman-auto-update.service does every Saturday at
+#                    23:00 IST: chezmoi update, then a new image if there is one (running
+#                    agents stop), rolled back if it isn't healthy
+# The container: ~/.config/containers/systemd/main.container (the unit main.service)
 set -euo pipefail
 
-projects=$HOME/Projects
-config=$HOME/.config/devcontainers/main/devcontainer.json
-opts=(--docker-path podman --workspace-folder "$projects" --config "$config")
-# Run the devcontainer CLI (from mise) from $HOME, so no project's mise config is read.
-devcontainer() { mise -C "$HOME" exec -- devcontainer "$@"; }
+if [ "${1-}" = --rebuild ]; then
+  # The unit fails when the update was rolled back, so this does too.
+  echo "Uses the latest published image: right after a merge, wait for the check run on main first."
+  since=$(date '+%Y-%m-%d %H:%M:%S')
+  rc=0
+  systemctl --user start podman-auto-update.service || rc=$?
+  journalctl --user -u chezmoi-update.service -u podman-auto-update.service --since "$since" --no-pager -o cat
+  exit $rc
+fi
 
+projects=$HOME/Projects
 mkdir -p "$projects"
 
-# One lock for every `devcontainer up`, so `dev` and `dev --rebuild` can't race (one
-# starting main while the other removes it). -o: the lock isn't inherited by what
-# up starts (the container's conmon would hold it forever).
-lock=$HOME/.cache/dev.lock
-mkdir -p "${lock%/*}"
-devup() { flock -o "$lock" mise -C "$HOME" exec -- devcontainer up "$@"; }
-
-if [ "${1-}" = --rebuild ]; then
-  force=${2-}
-  image=$(sed -n 's/^ *"image": *"\([^"]*\)".*/\1/p' "$config")
-  state=$HOME/.cache/dev-rebuild.last
-  check=${DEV_REBUILD_CHECK:-devcontainer-check}   # CI overrides it to test the rollback
-  imageid() { podman image inspect --format '{{.Id}}' "$1" 2>/dev/null; }
-
-  # 0. The image is published by the `check` run on main, a few minutes after a merge.
-  #    Wait for it, and stop if it failed (else the pull below gives the old image
-  #    without a word). Without gh or its login: warn and go on.
-  repo=${DEV_REPO-$(sed -n 's|^ghcr.io/\(.*\)/devcontainer[:@].*|\1|p' <<<"$image")}
-  if [ -z "$repo" ] || ! command -v gh >/dev/null; then
-    echo "warning: can't look up the check run on main (no gh, or the image isn't from ghcr.io): going on." >&2
-  else
-    run=
-    for _ in $(seq 80); do
-      run=$(gh run list -R "$repo" -w check -b main -L1 --json status,conclusion -q '.[0] | "\(.status) \(.conclusion)"') || run=
-      case $run in
-        "completed success") break ;;
-        "completed "*) echo "The latest check run on main failed ($run): no new image. main is unchanged." >&2; exit 1 ;;
-        "") echo "warning: gh couldn't list the check runs: going on." >&2; break ;;
-      esac
-      echo "Waiting for the check run on main (${run:-none})..."
-      sleep 15
-    done
-    case $run in "completed success"|"") ;; *) echo "The check run on main didn't finish in 20 minutes ($run): main is unchanged." >&2; exit 1 ;; esac
-  fi
-
-  # 1. The newest image. If it can't be pulled, stop here: main stays as it is.
-  podman pull -q "$image" >/dev/null
-  new=$(imageid "$image")
-  rev=$(podman image inspect --format '{{index .Labels "org.opencontainers.image.revision"}}' "$image" 2>/dev/null || true)
-  echo "Image ${new:0:12}${rev:+, built from commit $rev}"
-  old=$(podman inspect --format '{{.Image}}' main 2>/dev/null || true)
-  dotfiles=$(git -C "$(chezmoi source-path 2>/dev/null)" rev-parse HEAD 2>/dev/null || true)
-  # Same image and dotfiles as the last swap: don't kill agents for nothing.
-  if [ "$force" != --force ] && [ "$old" = "$new" ] &&
-     [ "$(cat "$state" 2>/dev/null)" = "$new $dotfiles" ]; then
-    echo "Unchanged since the last rebuild (same image, same dotfiles): main stays. --force to rebuild anyway."
-    exit 0
-  fi
-
-  # 2. A trial container next to main, which keeps running: the same config, but
-  #    named main-next, with its own volumes (main-X becomes main-next-X: two
-  #    containers' podman on one volume would reset each other's state). It must
-  #    pass devcontainer-check.
-  trial=$(mktemp -d)
-  drop_trial() { podman rm -f main-next >/dev/null 2>&1
-                 podman volume ls -q --filter name=^main-next- | xargs -r podman volume rm -f >/dev/null 2>&1; }
-  trap 'drop_trial; rm -rf "$trial"' EXIT
-  drop_trial   # a leftover from a killed rebuild would block this one
-  sed -e 's/"--name=main"/"--name=main-next"/' -e 's/source=main-\([^,]*\),target=/source=main-next-\1,target=/g' \
-    "$config" > "$trial/devcontainer.json"
-  # A volume still called main-… would be shared with main: refuse.
-  if grep 'type=volume' "$trial/devcontainer.json" | grep 'source=main-' | grep -v 'source=main-next-'; then
-    echo "A volume of main isn't renamed for the trial (see above): not going on." >&2
-    exit 1
-  fi
-  topts=(--docker-path podman --workspace-folder "$projects" --config "$trial/devcontainer.json")
-  echo "Trying the new container (main-next)..."
-  if ! devup "${topts[@]}" --remove-existing-container >/dev/null ||
-     ! devcontainer exec "${topts[@]}" bash -lc "$check"; then
-    echo "The new container failed (see above). main is unchanged." >&2
-    exit 1
-  fi
-  podman rm -f main-next >/dev/null
-
-  # 3. Passed: replace main the same way, and check it too. If that fails, put the
-  #    old image back and recreate main from it.
-  echo "Replacing main..."
-  if ! { devup "${opts[@]}" --remove-existing-container >/dev/null &&
-         devcontainer exec "${opts[@]}" bash -lc "$check"; }; then
-    echo "main was rebuilt but fails (see above)." >&2
-    if [ -n "$old" ]; then
-      echo "Rolling back: recreating main from the old image..." >&2
-      podman tag "$old" "$image"   # the config's image name now means the old one
-      if devup "${opts[@]}" --remove-existing-container >/dev/null; then
-        echo "main was rolled back to the old image." >&2
-      else
-        echo "The rollback failed too: main is gone. Start it with dev." >&2
-      fi
-    fi
-    exit 1
-  fi
-  echo "$new $dotfiles" > "$state"
-
-  # 4. Images no longer used: the previous image, once `latest` moved on; and inside
-  #    main, podman's images and containers older than a week.
-  podman image prune -f >/dev/null
-  podman exec -u vscode main podman system prune -af --filter until=168h >/dev/null ||
-    echo "warning: couldn't prune inside main." >&2
-  echo "main dev container rebuilt."
-  exit
-fi
-
-# Start it if it isn't running (the first start takes about a minute).
-if [ -z "$(podman ps -q --filter name=^main$)" ]; then
-  devup "${opts[@]}" >/dev/null
-fi
+# Start it if it isn't running (the first start can take a while: the image is pulled).
+systemctl --user is-active -q main || systemctl --user start main
 
 # Inside, ~/Projects has the same path, so start where you are (or in ~/Projects).
 dir=$(pwd -P)
@@ -135,10 +35,11 @@ trap 'podman exec main sh -c "kill -HUP \$(cat $pidfile) 2>/dev/null; rm -f $pid
 trap 'exit 129' HUP INT TERM
 # In a Herdr terminal: pass its identity in, so terminals that hc starts from in here
 # are this one's children (Herdr reports to it when they finish or need help). The
-# socket's path inside is different: see devcontainer.json.
+# socket's path inside is different: see main.container.
 hcenv=()
 for v in HC_TERMINAL_ID HC_SCOPE HC_SESSION; do
-  [ -n "${!v-}" ] && hcenv+=(--remote-env "$v=${!v}")
+  [ -n "${!v-}" ] && hcenv+=(--env "$v=${!v}")
 done
-[ -n "${HC_TERMINAL_SOCKET-}" ] && hcenv+=(--remote-env "HC_TERMINAL_SOCKET=/run/host-herdr/${HC_TERMINAL_SOCKET##*/}")
-devcontainer exec "${opts[@]}" "${hcenv[@]}" bash -lc 'echo $$ > "$1"; cd "$2" && shift 2 && exec "${@:-bash}"' dev "$pidfile" "$dir" "$@"
+[ -n "${HC_TERMINAL_SOCKET-}" ] && hcenv+=(--env "HC_TERMINAL_SOCKET=/run/host-herdr/${HC_TERMINAL_SOCKET##*/}")
+tty=-i; [ -t 0 ] && tty=-it
+podman exec "$tty" -u vscode "${hcenv[@]}" main bash -lc 'echo $$ > "$1"; cd "$2" && shift 2 && exec "${@:-bash}"' dev "$pidfile" "$dir" "$@"

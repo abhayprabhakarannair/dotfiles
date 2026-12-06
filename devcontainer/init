@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The dev container's main process. Runs on every start, including after a reboot
-# (podman-restart), so podman's API at $DOCKER_HOST is always there.
+# (main.service starts it at login), so podman's API at $DOCKER_HOST is always there.
 set -u
 
 user=vscode
@@ -10,6 +10,13 @@ user=vscode
 sudo -n rm -rf "$XDG_RUNTIME_DIR"
 sudo -n install -d -o "$user" -g "$user" -m 700 "$XDG_RUNTIME_DIR"
 as_user=(); [ "$(id -u)" = 0 ] && as_user=(sudo -u "$user" env XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR")
+
+# The inner podman's images and containers older than a week (it used to be dev
+# --rebuild's job), before its API starts. Slow or failing: say so and go on, the
+# start must not fail for it. The health check's budget (~5 min) leaves room.
+"${as_user[@]}" timeout 240 podman system prune -af --filter until=168h >>/tmp/podman-service.log 2>&1 &&
+  echo "init: pruned the inner podman" ||
+  echo "init: warning: the prune of the inner podman failed or timed out; going on"
 
 # podman's API; started again if it ever exits.
 ( while :; do
