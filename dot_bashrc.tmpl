@@ -10,3 +10,12 @@ command -v mise >/dev/null && eval "$(mise activate bash)"
 # daredevil only: sops decrypts homelab secrets with this machine's SSH key.
 export SOPS_AGE_SSH_PRIVATE_KEY_FILE="$HOME/.ssh/homelab"
 {{- end }}
+{{- if eq .chezmoi.hostname "mephisto" }}
+
+# mephisto only: at login, list failed units (the Sunday update and rebuild fail quietly).
+if [[ $- == *i* ]]; then
+  failed=$(systemctl --failed --no-legend --plain 2>/dev/null; systemctl --user --failed --no-legend --plain 2>/dev/null)
+  [ -n "$failed" ] && printf 'Failed units (see journalctl [--user] -u NAME):\n%s\n' "$failed" >&2
+  unset failed
+fi
+{{- end }}
