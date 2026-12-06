@@ -4,9 +4,6 @@ Description=Weekly dev container rebuild (after mephisto's OS update at 03:00, b
 [Timer]
 OnCalendar=Sun *-*-* 03:30:00 Asia/Kolkata
 Persistent=true
-# The OS update at 03:00 may reboot mephisto and kill a rebuild that is running
-# (nothing retries that). So also try after every boot: a no-op if nothing changed.
-OnBootSec=20min
 
 [Install]
 WantedBy=timers.target
