@@ -65,7 +65,7 @@ case $1 in
     ~/.local/bin/hc server stop >/dev/null
     rm -rf /run/user/1000/herdr-core
     dropin=$repo/dot_config/systemd/user/podman-restart.service.d/herdr-core.conf
-    sed -n 's/^ExecStartPre=//p' "$dropin" | sed "s|%t|$XDG_RUNTIME_DIR|g" | sh -e
+    [ ! -e "$dropin" ] || sed -n 's/^ExecStartPre=//p' "$dropin" | sed "s|%t|$XDG_RUNTIME_DIR|g" | sh -e
     podman start main >/dev/null   # podman-restart's start (main was stopped by hand here)
     ~/.local/bin/hc server start >/dev/null
     sleep 2
