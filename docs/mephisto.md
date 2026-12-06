@@ -22,7 +22,7 @@ It runs in a Herdr terminal, so it keeps going when you close the window, and it
 
 ## When the container is rebuilt
 
-Every Sunday at 03:30 IST, `dev-rebuild.timer` runs `dev --rebuild`: the newest published image (Fedora updates, checked by CI), and the latest dotfiles from `main` (the container gets its own copy only when it's created). Running agents stop; the 03:00 OS update stops them anyway whenever it reboots. If the image download fails, the old container stays; any other failure is retried every 15 minutes, up to 4 tries.
+Every Sunday at 03:30 IST, `dev-rebuild.timer` runs `dev --rebuild`: the newest published image (Fedora updates, checked by CI), and the latest dotfiles from `main` (the container gets its own copy only when it's created). First it creates a trial container, `main-next`, next to `main` and runs `devcontainer-check` in it; only if that passes does it replace `main` (running agents stop then; the 03:00 OS update stops them anyway whenever it reboots), check `main` too, and delete images no longer used. If the download or the trial fails, `main` stays as it is. Failures are retried every 15 minutes, up to 4 tries; see them with `journalctl --user -u dev-rebuild.service`.
 
 Rebuild by hand (`dev --rebuild`, when no agents are running) only for a change that can't wait until Sunday:
 
