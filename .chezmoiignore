@@ -1,4 +1,7 @@
 README.md
+TODO.md
+AGENTS.md
+CLAUDE.md
 docs
 # The dev container image: built by CI, not a file in ~.
 devcontainer
