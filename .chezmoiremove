@@ -1,0 +1,3 @@
+# Files chezmoi used to put in ~, deleted on the next apply.
+# The dev container's old setup scripts: the image does this now (devcontainer/).
+.config/devcontainers/main/setup

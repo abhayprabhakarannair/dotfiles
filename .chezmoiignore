@@ -1,5 +1,7 @@
 README.md
 docs
+# The dev container image: built by CI, not a file in ~.
+devcontainer
 {{- if ne .chezmoi.hostname "mephisto" }}
 # mephisto only: the main dev container and the `dev` command.
 .config/devcontainers

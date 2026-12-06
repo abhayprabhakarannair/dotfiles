@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# devcontainer-check: is this dev container ready to work in? Run inside it, as vscode,
+# in a login shell (bash -lc devcontainer-check). CI runs it before publishing an
+# image, and `dev --rebuild` before it replaces the running container.
+set -uo pipefail
+
+failed=0
+check() {
+  local name=$1; shift
+  local out
+  if out=$("$@" 2>&1); then
+    echo "ok    $name"
+  else
+    echo "FAIL  $name"
+    printf '%s\n' "$out" | tail -n 15 | sed 's/^/      /'
+    failed=1
+  fi
+}
+# A unique prefix: containers and networks from this run only.
+p=check-$$
+cleanup() { podman rm -af --filter "name=^$p" >/dev/null 2>&1
+            podman network rm -f "${p}_default" >/dev/null 2>&1; true; }
+trap cleanup EXIT
+
+echo "== you"
+check "user vscode, uid 1000"      test "$(id -un):$(id -u)" = vscode:1000
+check "sudo without a password"    sudo -n true
+check "hostname main"              test "$(hostname)" = main
+check "home folders are yours"     test -O ~ -a -O ~/.ssh -a -O ~/.config -a -O ~/.local/share/containers
+
+echo "== tools"
+for c in git gh jq rg curl claude chezmoi podman docker; do
+  check "$c" command -v "$c"
+done
+check "docker compose"             docker compose version
+check "dotfiles applied (chezmoi verify)" chezmoi verify
+
+echo "== podman inside"
+check "newuidmap has file capabilities" bash -c 'getcap /usr/bin/newuidmap | grep -q cap_setuid'
+check "IDs for its containers"     test "$(getsubids vscode)" = "0: vscode 100000 65536"
+check "API answers at \$DOCKER_HOST" bash -c \
+  'for i in $(seq 20); do curl -sf --unix-socket "${DOCKER_HOST#unix://}" http://d/_ping && exit 0; sleep 0.5; done; exit 1'
+check "run, with its own hostname (API)" \
+  docker run --rm --quiet --name "$p-host" --hostname "$p" docker.io/library/alpine:latest true
+check "internet from a container"  podman run --rm --quiet --name "$p-net" docker.io/library/alpine:latest \
+  wget -q -T 15 -O /dev/null http://example.com
+check "file owned by nobody (uid 65534)" podman run --rm --quiet --name "$p-uid" docker.io/library/alpine:latest \
+  chown 65534:65534 /tmp
+check "published port"             bash -c "
+  docker run -d --quiet --name $p-web -p 18080:80 docker.io/library/nginx:alpine >/dev/null &&
+  for i in \$(seq 30); do curl -sf localhost:18080 | grep -q nginx && exit 0; sleep 0.5; done; exit 1"
+check "exec"                       docker exec "$p-web" true
+d=$(mktemp -d)
+cat > "$d/compose.yaml" <<YAML
+name: $p
+services:
+  web:
+    image: docker.io/library/nginx:alpine
+  client:
+    image: docker.io/library/alpine:latest
+    depends_on: [web]
+    command: sh -c 'for i in \$\$(seq 30); do wget -qO- http://web | grep -q nginx && exit 0; sleep 0.5; done; exit 1'
+YAML
+check "docker compose: two services on a network" \
+  docker compose -f "$d/compose.yaml" up --quiet-pull --abort-on-container-exit --exit-code-from client
+docker compose -f "$d/compose.yaml" down >/dev/null 2>&1; rm -rf "$d"
+
+if [ "$failed" = 0 ]; then echo "devcontainer-check: all ok"; else echo "devcontainer-check: FAILED"; fi
+exit "$failed"

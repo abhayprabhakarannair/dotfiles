@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# The dev container's main process. Runs on every start, including after a reboot
+# (podman-restart), so podman's API at $DOCKER_HOST is always there.
+set -u
+
+user=vscode
+sudo -n install -d -o "$user" -g "$user" -m 700 "$XDG_RUNTIME_DIR"
+as_user=(); [ "$(id -u)" = 0 ] && as_user=(runuser -u "$user" --)
+
+# podman's API; started again if it ever exits.
+( while :; do
+    "${as_user[@]}" podman system service --time=0 >>/tmp/podman-service.log 2>&1
+    sleep 2
+  done ) &
+
+trap 'exit 0' TERM INT
+while :; do sleep infinity & wait $!; done
