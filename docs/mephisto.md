@@ -11,13 +11,26 @@ cd ~/Projects/<repo> && claude
 It runs in a Herdr terminal, so it keeps going when you close the window, and it shows up everywhere: Herdr's sidebar (or `hc ls`, `hc attach`), the Claude app and claude.ai/code (Remote Control), with a push notification when it finishes or needs you. In a plain terminal, `ctrl+\` detaches. Stop it with `/exit`, or close its terminal in Herdr.
 
 - `dev`: a shell in the container. Do git work there, not on mephisto directly (a git hook planted in a repo would run as you). New repo: `gh repo clone abhayprabhakarannair/<name>` inside `dev`.
-- `dev --rebuild`: recreates the container on a fresh image (running agents stop). Its Ubuntu and gh update only this way, so do it every few weeks.
+- `dev --rebuild`: recreates the container on a fresh image (running agents stop). It runs on its own every Sunday: see *When the container is rebuilt*.
 - furnace image builds need podman, which the container doesn't have: run them on mephisto's own shell (outside `dev`), or let CI do it.
-- Updates on their own: the OS on Sundays at 03:00 IST (furnace), Herdr on Sundays at 04:00 (`hc update` timer). Claude Code updates itself.
+- Updates on their own, every Sunday (IST): the OS at 03:00 (furnace), the container at 03:30 (`dev-rebuild` timer), Herdr at 04:00 (`hc update` timer). Claude Code updates itself.
 
 **The laptop only connects.** It has the Herdr desktop app (`curl -fsSL https://releases.herdr.dev/app/install.sh | sh`, then `hc machine add mephisto`; usage reports off with `"telemetry": false` in `~/.config/herdr-app/settings.json`). A Herdr terminal opened on the laptop's own machine runs on the laptop, outside the container: pick mephisto.
 
 **VS Code on the laptop** (extensions *Remote - SSH* and *Dev Containers*): Remote-SSH: Connect to Host → mephisto; in its Remote settings set `"dev.containers.dockerPath": "podman"`; then *Dev Containers: Attach to Running Container → main* and open `/var/home/abhay/Projects/<repo>` (Projects has the same path inside as on mephisto; `~` is the container's own home). Attach only: *Reopen in Container* or *Rebuild* would make a second container; rebuild with `dev --rebuild`.
+
+## When the container is rebuilt
+
+Every Sunday at 03:30 IST, `dev-rebuild.timer` runs `dev --rebuild`: a fresh Ubuntu and gh, and the latest dotfiles from `main` (the container gets its own copy only when it's created). Running agents stop; the 03:00 OS update stops them anyway whenever it reboots. If the image download fails, the old container stays; any other failure is retried every 15 minutes, up to 4 tries.
+
+Rebuild by hand (`dev --rebuild`, when no agents are running) only for a change that can't wait until Sunday:
+
+- you changed `devcontainer.json` (image, mounts, features, `postCreateCommand`): it's read only when the container is created;
+- a dotfiles change (bash, git) that agents need now.
+
+Not needed for: files in `~/Projects`, Claude's rules in `claude-code/` (mounted live), Claude Code updates, docs, or a reboot (the container restarts by itself).
+
+Check it: `systemctl --user list-timers dev-rebuild.timer` (next run), `systemctl --user status dev-rebuild.service` (last result), `journalctl --user -u dev-rebuild.service` (its output).
 
 ## Setting up mephisto's home
 

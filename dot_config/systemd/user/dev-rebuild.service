@@ -1,0 +1,15 @@
+[Unit]
+Description=Rebuild the main dev container: fresh image and dotfiles (running agents stop)
+ConditionPathExists=%h/.local/bin/dev
+# Up to 4 tries in 3 hours, then wait for next week.
+StartLimitIntervalSec=3h
+StartLimitBurst=4
+
+[Service]
+Type=oneshot
+# `dev --rebuild` pulls the image first and stops if that fails, so the old
+# container stays. If it fails later, retry: the next `dev` or `claude` would too.
+ExecStart=%h/.local/bin/dev --rebuild
+Restart=on-failure
+RestartSec=15min
+TimeoutStartSec=30min

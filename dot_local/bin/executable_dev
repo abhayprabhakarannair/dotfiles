@@ -2,7 +2,8 @@
 # dev: run a command in the main dev container, in the folder you're in.
 #   dev              a shell
 #   dev claude       Claude Code
-#   dev --rebuild    recreate the container on a fresh image (running agents stop)
+#   dev --rebuild    recreate the container on a fresh image (running agents stop);
+#                    dev-rebuild.timer runs it every Sunday at 03:30 IST
 # The container: ~/.config/devcontainers/main/devcontainer.json
 set -euo pipefail
 
