@@ -10,6 +10,7 @@ set -euo pipefail
 
 if [ "${1-}" = --rebuild ]; then
   # The unit fails when the update was rolled back, so this does too.
+  echo "Uses the latest published image: right after a merge, wait for the check run on main first."
   since=$(date '+%Y-%m-%d %H:%M:%S')
   rc=0
   systemctl --user start podman-auto-update.service || rc=$?

@@ -197,5 +197,5 @@ case $1 in
     podman logs main
     podman exec main cat /tmp/podman-service.log
     ;;
-  *) echo "usage: ci setup <image> | up | check | testcontainers | restart | update | rollback | timer | logs" >&2; exit 2 ;;
+  *) echo "usage: ci setup <image> | up | check | testcontainers | restart | hc-missing | update | rollback | chezmoi-fails | timer | logs" >&2; exit 2 ;;
 esac

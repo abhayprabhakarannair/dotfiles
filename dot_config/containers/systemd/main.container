@@ -90,7 +90,7 @@ ExecStartPre=/usr/bin/mkdir -p -m 700 %t/herdr-core
 # A first start may pull the image.
 TimeoutStartSec=900
 # No Restart=: it would race podman-auto-update's rollback, and a persistent failure
-# would restart forever (a failing start takes ~70 s, so StartLimitBurst never trips).
+# would restart forever (a failing start takes ~5 min, so StartLimitBurst never trips).
 # A crashed main stays down until the next `dev`, `claude` or reboot starts it.
 
 [Install]

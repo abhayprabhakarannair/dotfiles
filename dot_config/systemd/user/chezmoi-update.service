@@ -9,4 +9,6 @@ After=podman-user-wait-network-online.service
 
 [Service]
 Type=oneshot
+# A hung fetch must not block the weekly update forever.
+TimeoutStartSec=10min
 ExecStart=chezmoi update --no-tty --force

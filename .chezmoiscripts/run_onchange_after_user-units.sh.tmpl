@@ -12,6 +12,6 @@
 # podman-auto-update.timer.d {{ include "dot_config/systemd/user/podman-auto-update.timer.d/main.conf" | sha256sum }}
 systemctl --user daemon-reload
 # Leftover from the old setup (its unit file is gone): remove in a later cleanup.
-systemctl --user disable --now dev-rebuild.timer 2>/dev/null || true
+systemctl --user stop dev-rebuild.timer dev-rebuild.service 2>/dev/null || true
 systemctl --user start hc-update.timer podman-auto-update.timer
 {{ end -}}
