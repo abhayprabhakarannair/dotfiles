@@ -1,12 +1,21 @@
-# CI only: a real Testcontainers run (Python) inside the dev container.
+# CI only: a real Testcontainers run (Python) inside the dev container: start a
+# container with a published port, reach it, read its logs.
+import time
 import urllib.request
 
 from testcontainers.core.container import DockerContainer
-from testcontainers.core.waiting_utils import wait_for_logs
 
 with DockerContainer("docker.io/library/nginx:alpine").with_exposed_ports(80) as web:
-    wait_for_logs(web, "start worker process", timeout=60)
     url = f"http://{web.get_container_host_ip()}:{web.get_exposed_port(80)}"
-    body = urllib.request.urlopen(url, timeout=10).read()
+    for _ in range(60):
+        try:
+            body = urllib.request.urlopen(url, timeout=5).read()
+            break
+        except OSError:
+            time.sleep(0.5)
+    else:
+        raise SystemExit(f"nginx never answered at {url}")
     assert b"nginx" in body, body[:200]
+    stdout, stderr = web.get_logs()
+    assert b"GET / " in stdout + stderr, (stdout + stderr)[-500:]
 print("testcontainers: ok")
