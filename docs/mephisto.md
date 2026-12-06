@@ -39,7 +39,7 @@ Not needed for: files in `~/Projects`, Claude's rules in `claude-code/` (mounted
 
 Check it: `systemctl --user list-timers dev-rebuild.timer` (next run), `systemctl --user status dev-rebuild.service` (last result), `journalctl --user -u dev-rebuild.service` (its output).
 
-If the 03:00 OS update reboots mephisto while the 03:30 rebuild is running, the rebuild dies without a retry. The timer also runs 20 minutes after every boot, so it catches up then (and does nothing if the image and dotfiles are unchanged). After 4 failed tries in 12 hours the service stays `failed` until the next run.
+The rebuild runs once a week, after the OS update: if the 03:00 OS update is still running at 03:30, the rebuild waits for it to finish. If the OS update then reboots mephisto, that week's rebuild is skipped (nothing has changed yet, `main` stays as it is); run `dev --rebuild` by hand or let next Sunday catch up. After 4 failed tries in 12 hours the service stays `failed` until the next run.
 
 ## Setting up mephisto's home
 

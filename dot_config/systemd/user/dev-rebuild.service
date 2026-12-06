@@ -14,6 +14,8 @@ Type=oneshot
 # check can fail for a moment (network).
 # First the latest dotfiles on mephisto itself: `dev`, devcontainer.json and these
 # units would stay as they were at the last manual `chezmoi update`.
+# Start only once the 03:00 OS update has finished (it may still be downloading).
+ExecStartPre=/bin/sh -c 'while systemctl is-active --quiet bootc-fetch-apply-updates.service; do sleep 30; done'
 ExecStartPre=chezmoi update --no-tty --force
 ExecStart=%h/.local/bin/dev --rebuild
 Restart=on-failure
