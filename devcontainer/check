@@ -41,7 +41,9 @@ check "hc runs (mephisto's binary)"  hc --version
 # The core starts on demand on mephisto; it may be down at a rebuild after a boot.
 if [ -S "${HC_SOCKET-}" ]; then
   check "hc reaches mephisto's core"  hc ls
-  check "hc runs a command there"     bash -c 'hc run --rm --no-notify --cwd / "echo herdr-ok" | grep -q herdr-ok'
+  # Not --rm: with it, hc 0.1.23 can lose a quick command's output.
+  check "hc runs a command there"     bash -c "out=\$(hc run --no-notify --cwd / --name $p-hc 'echo herdr-ok');
+    hc rm $p-hc >/dev/null; grep -q herdr-ok <<<\"\$out\""
 else
   echo "skip  hc reaches mephisto's core (not running)"
 fi
