@@ -2,7 +2,7 @@
 # CI only: run the dev container the way mephisto does, inside a container of
 # mephisto's own OS image (furnace), as abhay: same podman, uid and ID range.
 #   ci setup <image>       as root: what mephisto's boot would have set up
-#   ci up | check | testcontainers | restart | logs     as abhay
+#   ci up | check | testcontainers | restart | rebuild | logs     as abhay
 set -euo pipefail
 
 repo=/ci/repo
@@ -40,6 +40,29 @@ case $1 in
                     /tmp/tc/bin/python devcontainer/tests/testcontainers_smoke.py' ;;
   # After a reboot podman-restart starts it again, without the CLI's commands.
   restart)        podman restart main ;;
+  # `dev` and `dev --rebuild` themselves, as on mephisto: mise's devcontainer CLI,
+  # ~/Projects, and the image pulled from a registry (a local one here).
+  rebuild)
+    export MISE_YES=1
+    mise use -g -q node@22 npm:@devcontainers/cli@0.92.0
+    podman run -d -q --name registry -p 127.0.0.1:5000:5000 docker.io/library/registry:3 >/dev/null
+    mkdir -p ~/.config/containers/registries.conf.d ~/.local/bin
+    printf '[[registry]]\nlocation = "localhost:5000"\ninsecure = true\n' \
+      > ~/.config/containers/registries.conf.d/ci.conf
+    img=localhost:5000/devcontainer:latest
+    podman tag "$(sed -n 's/^ *"image": *"\([^"]*\)".*/\1/p' "$config")" "$img"
+    podman push -q "$img"
+    sed -i "s|\"image\": \"[^\"]*\"|\"image\": \"$img\"|" "$config"
+    install -m 755 "$repo/dot_local/bin/executable_dev" ~/.local/bin/dev
+    podman rm -f main >/dev/null   # the one `ci up` made; `dev` makes its own
+    echo "== dev (creates main)";     ~/.local/bin/dev true
+    echo "== dev --rebuild";          ~/.local/bin/dev --rebuild
+    echo "== dev devcontainer-check"; ~/.local/bin/dev devcontainer-check
+    echo "== left behind?"
+    podman ps -a --format '{{.Names}}' | grep -x main-next && { echo "main-next left behind" >&2; exit 1; }
+    podman volume exists main-next-podman && { echo "main-next-podman left behind" >&2; exit 1; }
+    echo "nothing: ok"
+    ;;
   logs)           podman logs main; podman exec main cat /tmp/podman-service.log ;;
-  *) echo "usage: ci setup <image> | up | check | testcontainers | restart | logs" >&2; exit 2 ;;
+  *) echo "usage: ci setup <image> | up | check | testcontainers | restart | rebuild | logs" >&2; exit 2 ;;
 esac

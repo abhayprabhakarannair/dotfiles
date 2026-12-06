@@ -94,6 +94,11 @@ jobs:
           $AS_ABHAY restart
           $AS_ABHAY check
 
+      # `dev` and `dev --rebuild` as on mephisto: a trial container (main-next) is
+      # checked before main is replaced, and nothing of it is left behind.
+      - name: dev --rebuild
+        run: $AS_ABHAY rebuild
+
       - name: Container logs
         if: failure()
         run: $AS_ABHAY logs || true
