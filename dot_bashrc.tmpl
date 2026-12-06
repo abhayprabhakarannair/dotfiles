@@ -12,10 +12,12 @@ export SOPS_AGE_SSH_PRIVATE_KEY_FILE="$HOME/.ssh/homelab"
 {{- end }}
 {{- if eq .chezmoi.hostname "mephisto" }}
 
-# mephisto only: at login, list failed units (the Sunday update and rebuild fail quietly).
-if [[ $- == *i* ]]; then
-  failed=$(systemctl --failed --no-legend --plain 2>/dev/null; systemctl --user --failed --no-legend --plain 2>/dev/null)
-  [ -n "$failed" ] && printf 'Failed units (see journalctl [--user] -u NAME):\n%s\n' "$failed" >&2
+# mephisto only: in login shells, list failed user units (the Sunday update and rebuild
+# fail quietly). The base image already lists failed system units. timeout: systemctl
+# can hang for a long time when the user manager is busy; || true: keep set -e shells alive.
+if [[ $- == *i* ]] && shopt -q login_shell; then
+  failed=$(timeout 2 systemctl --user --state=failed,auto-restart --no-legend --plain 2>/dev/null || true)
+  [ -n "$failed" ] && printf 'Failed user units (journalctl --user -u NAME; clear: systemctl --user reset-failed NAME):\n%s\n' "$failed" >&2
   unset failed
 fi
 {{- end }}
