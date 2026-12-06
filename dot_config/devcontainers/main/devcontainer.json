@@ -11,7 +11,12 @@
   // Rootless podman: you're uid 1000 inside too, so files stay abhay's.
   // unless-stopped: podman's own podman-restart service starts it at boot (enabled
   // in ~/.config/systemd/user), so `claude` opens right away after a reboot.
-  "runArgs": ["--userns=keep-id", "--name=main", "--hostname=main", "--restart=unless-stopped"],
+  "runArgs": ["--userns=keep-id", "--name=main", "--hostname=main", "--restart=unless-stopped",
+    // Podman inside (setup/install-podman): fuse and tun for its storage and networks;
+    // SELinux labels off and /proc unmasked so it can mount its containers' /proc.
+    // None of these reach past the container: it's still rootless, as abhay.
+    "--device=/dev/fuse", "--device=/dev/net/tun",
+    "--security-opt=label=disable", "--security-opt=unmask=ALL"],
 
   // ~/Projects sits at the same path inside as on mephisto, so Claude's history,
   // Herdr and `dev` agree on where each repo is.
@@ -29,12 +34,26 @@
     // GitHub: gh's login and mephisto's signing key. Read-only.
     "source=${localEnv:HOME}/.config/gh,target=/home/vscode/.config/gh,type=bind,readonly",
     "source=${localEnv:HOME}/.ssh/github,target=/home/vscode/.ssh/github,type=bind,readonly",
-    "source=${localEnv:HOME}/.ssh/github.pub,target=/home/vscode/.ssh/github.pub,type=bind,readonly"
+    "source=${localEnv:HOME}/.ssh/github.pub,target=/home/vscode/.ssh/github.pub,type=bind,readonly",
+    // Podman inside: its scripts (read-only, like claude-code/), and its images and
+    // containers in a volume, which keeps pulled images across the weekly rebuild.
+    "source=${localEnv:HOME}/.config/devcontainers/main/setup,target=/etc/devcontainer-setup,type=bind,readonly",
+    "source=main-containers,target=/home/vscode/.local/share/containers,type=volume"
   ],
-  "containerEnv": { "CLAUDE_CONFIG_DIR": "/home/vscode/.claude" },
+  "containerEnv": {
+    "CLAUDE_CONFIG_DIR": "/home/vscode/.claude",
+    // Docker clients (docker, docker compose, Testcontainers) use podman's API here.
+    "XDG_RUNTIME_DIR": "/run/user/1000",
+    "DOCKER_HOST": "unix:///run/user/1000/podman/podman.sock",
+    // Testcontainers' cleanup container (Ryuk) doesn't work under rootless podman.
+    "TESTCONTAINERS_RYUK_DISABLED": "true"
+  },
 
   // Once, when the container is created: Claude Code (Anthropic's native installer,
-  // updates itself), then these dotfiles. The mounts above leave ~/.ssh and ~/.config
-  // owned by root, so hand them to you first.
-  "postCreateCommand": "sudo chown vscode: ~/.ssh ~/.config && chmod 700 ~/.ssh && curl -fsSL https://claude.ai/install.sh | bash && sh -c \"$(curl -fsLS get.chezmoi.io)\" -- -b ~/.local/bin init --apply --force abhayprabhakarannair"
+  // updates itself), then these dotfiles, then podman. The mounts above leave ~/.ssh,
+  // ~/.config and ~/.local owned by root, so hand them to you first. Podman failing
+  // doesn't fail the container.
+  "postCreateCommand": "sudo chown vscode: ~/.ssh ~/.config ~/.local ~/.local/share ~/.local/share/containers && chmod 700 ~/.ssh && curl -fsSL https://claude.ai/install.sh | bash && sh -c \"$(curl -fsLS get.chezmoi.io)\" -- -b ~/.local/bin init --apply --force abhayprabhakarannair && { /etc/devcontainer-setup/install-podman || echo 'WARNING: podman setup failed (see above).' >&2; }",
+  // Every start: podman's API for $DOCKER_HOST (also started from ~/.bashrc).
+  "postStartCommand": "/etc/devcontainer-setup/podman-service"
 }

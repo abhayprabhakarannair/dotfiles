@@ -12,7 +12,7 @@ It runs in a Herdr terminal, so it keeps going when you close the window, and it
 
 - `dev`: a shell in the container. Do git work there, not on mephisto directly (a git hook planted in a repo would run as you). New repo: `gh repo clone abhayprabhakarannair/<name>` inside `dev`.
 - `dev --rebuild`: recreates the container on a fresh image (running agents stop). It runs on its own every Sunday: see *When the container is rebuilt*.
-- furnace image builds need podman, which the container doesn't have: run them on mephisto's own shell (outside `dev`), or let CI do it.
+- Containers inside the container: `podman`, `docker` (podman under that name), `docker compose`, and Testcontainers (through `$DOCKER_HOST`) all work, including furnace's image builds and checks. They run in the container's own rootless podman, separate from mephisto's: nothing in there can start containers on mephisto itself. Images stay in the `main-containers` volume across rebuilds (`podman volume rm main-containers` on mephisto clears them, after `podman rm -f main`). Memory/CPU limits (`--memory`, `--cpus`) aren't available for these inner containers. Setup: `~/.config/devcontainers/main/setup/`.
 - Updates on their own, every Sunday (IST): the OS at 03:00 (furnace), the container at 03:30 (`dev-rebuild` timer), Herdr at 04:00 (`hc update` timer). Claude Code updates itself.
 
 **The laptop only connects.** It has the Herdr desktop app (`curl -fsSL https://releases.herdr.dev/app/install.sh | sh`, then `hc machine add mephisto`; usage reports off with `"telemetry": false` in `~/.config/herdr-app/settings.json`). A Herdr terminal opened on the laptop's own machine runs on the laptop, outside the container: pick mephisto.
