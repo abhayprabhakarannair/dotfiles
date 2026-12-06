@@ -1,0 +1,36 @@
+# mephisto: where development happens
+
+Agents run in the main dev container: it sees only `~/Projects`, gets gh's login and the signing key read-only, and shares one Claude login with every container. It starts at boot (podman's `podman-restart` service).
+
+**Start an agent** from the laptop (the Herdr app → mephisto → new terminal, or `ssh mephisto`) or the phone (the Herdr app):
+
+```sh
+cd ~/Projects/<repo> && claude
+```
+
+It runs in a Herdr terminal, so it keeps going when you close the window, and it shows up everywhere: Herdr's sidebar (or `hc ls`, `hc attach`), the Claude app and claude.ai/code (Remote Control), with a push notification when it finishes or needs you. In a plain terminal, `ctrl+\` detaches. Stop it with `/exit`, or close its terminal in Herdr.
+
+- `dev`: a shell in the container. Do git work there, not on mephisto directly (a git hook planted in a repo would run as you). New repo: `gh repo clone abhayprabhakarannair/<name>` inside `dev`.
+- `dev --rebuild`: recreates the container on a fresh image (running agents stop). Its Ubuntu and gh update only this way, so do it every few weeks.
+- furnace image builds need podman, which the container doesn't have: run them on mephisto's own shell (outside `dev`), or let CI do it.
+- Updates on their own: the OS on Sundays at 03:00 IST (furnace), Herdr on Sundays at 04:00 (`hc update` timer). Claude Code updates itself.
+
+**The laptop only connects.** It has the Herdr desktop app (`curl -fsSL https://releases.herdr.dev/app/install.sh | sh`, then `hc machine add mephisto`; usage reports off with `"telemetry": false` in `~/.config/herdr-app/settings.json`). A Herdr terminal opened on the laptop's own machine runs on the laptop, outside the container: pick mephisto.
+
+## Setting up mephisto's home
+
+After a reinstall `/var/home` is empty (see [Reinstalling fresh](https://github.com/abhayprabhakarannair/furnace/blob/main/docs/mephisto.md#reinstalling-fresh-in-place) in furnace); everything else comes from the image. On mephisto:
+
+1. A GitHub key, used only to sign commits:
+   ```sh
+   ssh-keygen -t ed25519 -f ~/.ssh/github -N "" -C mephisto
+   cat ~/.ssh/github.pub
+   ```
+   GitHub → Settings → SSH and GPG keys: delete the old `mephisto` key, then add this one as a **Signing Key** titled `mephisto`.
+2. `gh auth login`: GitHub.com → HTTPS → Yes → browser. Agents push with this login.
+3. `chezmoi init --apply abhayprabhakarannair`, then `mise install` (Node and the devcontainer CLI).
+4. Herdr: `curl -fsSL https://releases.herdr.dev/core/install.sh | sh` (into `~/.local/bin`, no sudo). Log out and back in.
+5. `claude`: the first run creates `~/Projects` and the container (a few minutes). Then `/login` once; every container shares it. Clone repos inside `dev`.
+6. On the laptop and the phone, mephisto's SSH host key is new: remove the old one (`ssh-keygen -R`), then reconnect the Herdr apps.
+
+Claude's login, sessions and notes live in `~/.local/share/claude-shared`, so a reinstall loses them too.

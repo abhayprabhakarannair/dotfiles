@@ -24,8 +24,6 @@ Day to day:
 - Pull and apply the latest: `chezmoi update`
 - Changes go through a pull request; a gitleaks scan must pass.
 
-On mephisto, agents run in the main dev container: it sees only `~/Projects`, gets gh's login and the signing key read-only, and shares one Claude login with every container. Every Claude session there shows up in the Claude app and at claude.ai/code (Remote Control), with push notifications when it finishes or needs you. `cd ~/Projects/<repo> && claude` starts Claude there, in a Herdr terminal (on your phone too; ctrl+\\ detaches, `hc attach` comes back); `dev` alone gives a shell; `dev --rebuild` recreates it on a fresh image. It starts at boot (podman's `podman-restart` service), so `claude` opens right away after a reboot. Do git work in `~/Projects` through `dev`, not on mephisto directly (a git hook planted in a repo would run as you).
+Each machine needs its own GitHub key at `~/.ssh/github`, registered on GitHub at least as a Signing Key (commits must be signed). Machine-only settings use templates, e.g. `{{ if eq .chezmoi.hostname "daredevil" }}`.
 
-Herdr on mephisto: install herdr-core once with `curl -fsSL https://releases.herdr.dev/core/install.sh | sh` (into `~/.local/bin`, no sudo). It starts on demand and keeps running after logout (linger); a timer runs `hc update` every Sunday at 04:00. The phone app connects to it over SSH through Tailscale.
-
-Each machine needs its own GitHub key at `~/.ssh/github` (registered on GitHub for auth and signing). Machine-only settings use templates, e.g. `{{ if eq .chezmoi.hostname "daredevil" }}`.
+mephisto (agents, the dev container, setting up its home): [docs/mephisto.md](docs/mephisto.md).
