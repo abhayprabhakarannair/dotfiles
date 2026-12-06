@@ -1,6 +1,6 @@
 # The main dev container's image: Fedora, with podman inside for containers
 # (docker, docker compose, Testcontainers). Built, checked and published by
-# .github/workflows/check.yml; used by dot_config/devcontainers/main/devcontainer.json.
+# .github/workflows/check.yml; used by dot_config/containers/systemd/main.container.
 # Build from the repo root (the dotfiles are baked in; .containerignore leaves out .git,
 # .github and docs): podman build -f devcontainer/Containerfile -t devcontainer .
 FROM registry.fedoraproject.org/fedora:45
@@ -15,7 +15,7 @@ RUN dnf -y install --setopt=install_weak_deps=False \
  && rm -rf /var/cache/* /var/log/*
 
 # You, as on mephisto: uid 1000, sudo without a password. Folders that the mounts
-# in devcontainer.json land in exist already, so they stay yours, not root's.
+# in main.container land in exist already, so they stay yours, not root's.
 RUN useradd --uid 1000 --user-group --shell /bin/bash vscode \
  && echo 'vscode ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/vscode \
  && chmod 440 /etc/sudoers.d/vscode \
@@ -39,7 +39,7 @@ RUN echo vscode:100000:65536 > /etc/subuid \
 COPY devcontainer/containers.conf /etc/containers/containers.conf.d/50-devcontainer.conf
 COPY devcontainer/init /usr/local/bin/devcontainer-init
 COPY devcontainer/check /usr/local/bin/devcontainer-check
-# hc: mephisto's Herdr, mounted at /opt/host-bin by devcontainer.json (dangling in
+# hc: mephisto's Herdr, mounted at /opt/host-bin by main.container (dangling in
 # the image itself, on purpose: the same version as mephisto's core, always).
 RUN ln -s /opt/host-bin/herdr-core /usr/local/bin/hc
 

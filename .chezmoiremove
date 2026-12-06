@@ -1,3 +1,10 @@
 # Files chezmoi used to put in ~, deleted on the next apply.
 # The dev container's old setup scripts: the image does this now (devcontainer/).
 .config/devcontainers/main/setup
+# Replaced by the Quadlet unit ~/.config/containers/systemd/main.container and podman-auto-update.
+.config/devcontainers/main/devcontainer.json
+.config/systemd/user/dev-rebuild.service
+.config/systemd/user/dev-rebuild.timer
+.config/systemd/user/timers.target.wants/dev-rebuild.timer
+.config/systemd/user/podman-restart.service.d
+.config/systemd/user/default.target.wants/podman-restart.service

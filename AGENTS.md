@@ -15,14 +15,16 @@ Two things in one repo:
    - `devcontainer/`: its Fedora image, with rootless podman nested inside
      (`Containerfile`, `init` as the start process, `check` as
      `devcontainer-check`, `containers.conf`).
-   - `dot_config/devcontainers/main/devcontainer.json`: how it's run.
-   - `dot_local/bin/executable_dev`: the `dev` command (`dev --rebuild`: pull → trial
-     container `main-next` → check → replace `main`).
-   - `dot_config/systemd/user/`: weekly rebuild and Herdr update timers.
+   - `dot_config/containers/systemd/main.container`: how it's run (a Quadlet unit,
+     `main.service`).
+   - `dot_local/bin/executable_dev`: the `dev` command (`dev --rebuild`: start
+     `podman-auto-update.service`).
+   - `dot_config/systemd/user/`: `podman-auto-update` drop-ins (weekly, with rollback) and the Herdr update timer.
 
 CI (`.github/workflows/check.yml`) builds the image and tests it **inside a container
-of mephisto's own OS image** (from the furnace repo), as abhay. It runs
-`devcontainer-check`, a Testcontainers run, a restart, and `dev --rebuild` end to end
+of mephisto's own OS image** (from the furnace repo, booted with systemd), as abhay.
+It runs `devcontainer-check`, a Testcontainers run, a restart, a
+`podman-auto-update` update and rollback, and the timer check
 (`devcontainer/tests/ci`). It publishes to
 `ghcr.io/abhayprabhakarannair/dotfiles/devcontainer` only from `main`.
 `docs/mephisto.md` is the runbook.
@@ -41,7 +43,7 @@ of mephisto's own OS image** (from the furnace repo), as abhay. It runs
   changes how the owner works day to day; a redesign or a large rewrite. When unsure,
   treat it as big.
 - **Don't widen your own access.** If you run inside the dev container, its config
-  (`devcontainer.json`, `claude-code/managed-settings.json`) is deliberately outside
+  (`main.container`, `claude-code/managed-settings.json`) is deliberately outside
   `~/Projects`, so agents can't change their own sandbox. Propose changes to it in a
   PR; never work around it (remounting, editing host files, using the host's podman).
   The one way out is on purpose: `hc` reaches mephisto's Herdr, and what it starts
@@ -62,8 +64,9 @@ of mephisto's own OS image** (from the furnace repo), as abhay. It runs
 
 ## Lessons already learned (don't repeat them)
 
-- `podman restart` is not a reboot: the boot ID stays the same. Runtime state in
-  `/run/user/1000` survives a restart, so `init` recreates it on every start.
+- A restart is not a reboot: the boot ID stays the same. Runtime state in
+  `/run/user/1000` survives a restart, so `init` recreates it on every start. (Quadlet
+  makes a fresh container on every start anyway.)
 - Nested podman can't put an overlay on an overlay: its storage (`main-podman`) and
   `/var/tmp` (`main-tmp`) are volumes.
 - No systemd in the container: logs go to `k8s-file`, cgroups are disabled, and
@@ -77,6 +80,14 @@ of mephisto's own OS image** (from the furnace repo), as abhay. It runs
   Test in the mephisto stand-in, not on the runner.
 - chezmoi replaces files atomically, so a bind mount of a single file goes stale:
   managed settings are mounted as a folder (`claude-code/`).
+- `HealthStartPeriod` hangs instead of failing: failures inside it don't count and the
+  next check waits `HealthInterval`, so a broken image sits "activating" until the
+  timeout. `main.container` uses `HealthStartupCmd` with a short interval instead.
+- `podman auto-update` exits 0 after a rollback, so nothing shows as failed: a drop-in
+  fails `podman-auto-update.service` when its output says "rolled back".
+- The Ubuntu runner's AppArmor profiles attach by path to programs inside the CI
+  stand-in too: `unix_chkpwd` can't look up abhay, so `user@1000` (and Quadlet) never
+  starts. mephisto has no AppArmor, so CI runs `aa-teardown` and checks none is loaded.
 - `podman exec` doesn't pass SIGHUP on, so closing a terminal left Claude running
   in the container: `dev` hangs up its process inside on exit (pid file in `/tmp`).
 - Plain SSH `claude` sessions don't show in the Herdr phone app: outside Herdr,

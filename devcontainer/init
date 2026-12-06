@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The dev container's main process. Runs on every start, including after a reboot
-# (podman-restart), so podman's API at $DOCKER_HOST is always there.
+# (main.service starts it at login), so podman's API at $DOCKER_HOST is always there.
 set -u
 
 user=vscode

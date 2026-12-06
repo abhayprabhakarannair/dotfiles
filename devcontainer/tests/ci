@@ -1,150 +1,151 @@
 #!/usr/bin/env bash
 # CI only: run the dev container the way mephisto does, inside a container of
-# mephisto's own OS image (furnace), as abhay: same podman, uid and ID range.
-#   ci setup <image>       as root: what mephisto's boot would have set up
-#   ci up | check | testcontainers | restart | rebuild | logs     as abhay
+# mephisto's own OS image (furnace) booted with systemd, as abhay: same podman, uid,
+# ID range and user session, with the repo's real Quadlet unit and drop-ins.
+#   ci setup <image>       as root: what mephisto's boot and chezmoi would have set up
+#   ci up | check | testcontainers | restart | update | rollback | timer | logs     as abhay
 set -euo pipefail
 
 repo=/ci/repo
-config=$HOME/.config/devcontainers/main/devcontainer.json
-devcontainer() {
-  npx -y @devcontainers/cli@0.92.0 "$1" --docker-path podman \
-    --workspace-folder "$repo" --config "$config" "${@:2}"
+ci_image=localhost/main-ci:latest   # what the test-only drop-in points main at
+quadlet=/usr/libexec/podman/quadlet
+main_image() { podman inspect --format '{{.Image}}' main; }
+# main is active and its health check passes
+healthy() {
+  systemctl --user is-active main >/dev/null || { echo "FAIL: main is not active" >&2; return 1; }
+  podman healthcheck run main || { echo "FAIL: main is not healthy" >&2; return 1; }
 }
 
 case $1 in
   setup)
-    # The devcontainer CLI's Node (mise provides it on mephisto).
-    dnf -y -q install nodejs npm >/dev/null
-    # Done at boot on mephisto (tmpfiles, logind); there's no boot here.
-    install -d -o abhay -g abhay -m 700 /var/home/abhay /run/user/1000
     getsubids abhay
-    # As abhay: the image, and what devcontainer.json mounts from ~ (empty
-    # stand-ins), and the real devcontainer.json with only this build's image.
+    # As abhay: the image, what main.container mounts from ~ (empty stand-ins), and the
+    # repo's files put where chezmoi would put them on mephisto.
     runuser -u abhay -- env HOME=/var/home/abhay XDG_RUNTIME_DIR=/run/user/1000 bash -euc '
+      repo=$1; image=$2
       cd ~
       podman load -q -i /ci/tmp/devcontainer.tar
-      mkdir -p ~/.config/gh ~/.ssh ~/.config/devcontainers/main ~/.local/share
+      podman tag "$image" '"$ci_image"'
+      mkdir -p ~/.config/gh ~/.ssh ~/.local/share ~/.local/bin ~/.config/devcontainers/main \
+        ~/.config/containers/systemd/main.container.d ~/.config/systemd/user/timers.target.wants
       touch ~/.ssh/github ~/.ssh/github.pub
-      cp -r '"$repo"'/dot_config/devcontainers/main/claude-code ~/.config/devcontainers/main/
-      sed "s|\"image\": \"[^\"]*\"|\"image\": \"$1\"|" \
-        '"$repo"'/dot_config/devcontainers/main/devcontainer.json \
-        > ~/.config/devcontainers/main/devcontainer.json
-      grep "\"image\"" ~/.config/devcontainers/main/devcontainer.json
+      cp -r "$repo"/dot_config/devcontainers/main/claude-code ~/.config/devcontainers/main/
+      # ~/Projects holds this repo: devcontainer-check and the Testcontainers run use it.
+      mkdir -p ~/Projects && cp -a "$repo" ~/Projects/dotfiles
+      cp "$repo"/dot_config/containers/containers.conf ~/.config/containers/
+      cp "$repo"/dot_config/containers/systemd/main.container ~/.config/containers/systemd/
+      for t in service timer; do
+        mkdir -p ~/.config/systemd/user/podman-auto-update.$t.d
+        cp "$repo"/dot_config/systemd/user/podman-auto-update.$t.d/main.conf ~/.config/systemd/user/podman-auto-update.$t.d/
+      done
+      # The symlink the way chezmoi makes it (symlink_ file; its content is the target).
+      ln -s "$(cat "$repo"/dot_config/systemd/user/timers.target.wants/symlink_podman-auto-update.timer)" \
+        ~/.config/systemd/user/timers.target.wants/podman-auto-update.timer
+      install -m 755 "$repo"/dot_local/bin/executable_dev ~/.local/bin/dev
+      # Test only: this build'\''s image instead of the registry'\''s, and no registry pull.
+      printf "[Container]\nImage=%s\nAutoUpdate=local\n" '"$ci_image"' > ~/.config/containers/systemd/main.container.d/ci.conf
       # Herdr, as on mephisto: its installer, into ~/.local/bin, and a running core
       # that devcontainer-check reaches from inside.
       curl -fsSL https://releases.herdr.dev/core/install.sh | sh
       ~/.local/bin/hc server start
-      podman --version' _ "$2"
+      # What the run_onchange script does after chezmoi: reload, start the timer.
+      systemctl --user daemon-reload
+      systemctl --user start podman-auto-update.timer
+      podman --version' _ "$repo" "$2"
     ;;
   up)
-    # The image does what postCreateCommand did: a rebuild must not need the network.
-    if grep -q '"postCreateCommand"' "$config"; then
-      echo "FAIL: devcontainer.json still has a postCreateCommand" >&2; exit 1
-    fi
-    devcontainer up ;;
-  check)          devcontainer exec bash -lc devcontainer-check ;;
-  testcontainers) devcontainer exec bash -lc 'python3 -m venv /tmp/tc &&
+    # The drop-in must really override the unit: the generated service runs the CI
+    # image, with the local auto-update policy, and the registry's image is gone.
+    gen=$($quadlet -dryrun -user)
+    grep -q "$ci_image" <<<"$gen" || { echo "FAIL: ci.conf didn't set the image" >&2; exit 1; }
+    grep -q 'io.containers.autoupdate=local' <<<"$gen" || { echo "FAIL: ci.conf didn't set AutoUpdate=local" >&2; exit 1; }
+    ! grep -q 'ghcr.io' <<<"$gen" || { echo "FAIL: the generated unit still names the registry image" >&2; exit 1; }
+    echo "ok    ci.conf overrides the image (quadlet -dryrun shows $ci_image)"
+    systemctl --user daemon-reload
+    timeout 300 systemctl --user start main
+    healthy
+    podman exec -u vscode main podman run --rm quay.io/podman/hello >/dev/null
+    echo "ok    main is active and healthy, and podman runs inside it"
+    ;;
+  check)          ~/.local/bin/dev devcontainer-check ;;
+  testcontainers) cd ~/Projects/dotfiles && ~/.local/bin/dev bash -c 'python3 -m venv /tmp/tc &&
                     /tmp/tc/bin/pip install -q testcontainers &&
                     /tmp/tc/bin/python devcontainer/tests/testcontainers_smoke.py' ;;
-  # After a reboot podman-restart starts it again, without the CLI's commands.
-  # A restart keeps the boot ID, a reboot doesn't: so check what matters, that
-  # nothing from before is left in the runtime folder (podman refuses to run on
-  # state stamped with an old boot ID).
+  # A restart makes a fresh container (Quadlet always does): what's in the container's
+  # own files is gone, what's in a volume stays. A restart keeps the boot ID, a reboot
+  # doesn't, so also check that nothing from before is left in the runtime folder
+  # (podman refuses to run on state stamped with an old boot ID).
   restart)
-    podman exec main touch /run/user/1000/from-before-restart
-    podman restart main
-    sleep 2
-    if podman exec main test -e /run/user/1000/from-before-restart; then
-      echo "FAIL: /run/user/1000 kept its contents across a restart" >&2; exit 1
+    podman exec main touch /run/user/1000/from-before-restart /home/vscode/from-before-restart
+    podman exec -u vscode main podman pull -q quay.io/podman/hello >/dev/null
+    before=$(podman inspect --format '{{.Id}}' main)
+    systemctl --user restart main
+    healthy
+    [ "$(podman inspect --format '{{.Id}}' main)" != "$before" ] || { echo "FAIL: restart kept the same container" >&2; exit 1; }
+    if podman exec main test -e /run/user/1000/from-before-restart -o -e /home/vscode/from-before-restart; then
+      echo "FAIL: a file from before the restart is still there" >&2; exit 1
     fi
-    echo "ok    runtime folder is fresh after a restart"
+    podman exec -u vscode main podman image exists quay.io/podman/hello ||
+      { echo "FAIL: the inner image in main-podman is gone" >&2; exit 1; }
+    echo "ok    fresh container after a restart; the inner image is kept"
     # A reboot: /run/user/1000 starts empty, so Herdr's socket folder is gone until
-    # its core starts. podman-restart (with our drop-in) must still start main.
-    podman stop -t5 main >/dev/null
+    # its core starts. main must still start (the unit's ExecStartPre makes the folder).
+    systemctl --user stop main
     ~/.local/bin/hc server stop >/dev/null
     rm -rf /run/user/1000/herdr-core
-    dropin=$repo/dot_config/systemd/user/podman-restart.service.d/herdr-core.conf
-    [ ! -e "$dropin" ] || sed -n 's/^ExecStartPre=//p' "$dropin" | sed "s|%t|$XDG_RUNTIME_DIR|g" | sh -e
-    podman start main >/dev/null   # podman-restart's start (main was stopped by hand here)
+    timeout 300 systemctl --user start main
     ~/.local/bin/hc server start >/dev/null
-    sleep 2
+    healthy
     echo "ok    main starts after a reboot, before Herdr's core"
     ;;
-  # `dev` and `dev --rebuild` themselves, as on mephisto: mise's devcontainer CLI,
-  # ~/Projects, and the image pulled from a registry (a local one here).
-  rebuild)
-    export MISE_YES=1
-    mise use -g -q node@22 npm:@devcontainers/cli@0.92.0
-    podman run -d -q --name registry -p 127.0.0.1:5000:5000 docker.io/library/registry:3 >/dev/null
-    mkdir -p ~/.config/containers/registries.conf.d ~/.local/bin
-    printf '[[registry]]\nlocation = "localhost:5000"\ninsecure = true\n' \
-      > ~/.config/containers/registries.conf.d/ci.conf
-    img=localhost:5000/devcontainer:latest
-    podman tag "$(sed -n 's/^ *"image": *"\([^"]*\)".*/\1/p' "$config")" "$img"
-    podman push -q "$img"
-    sed -i "s|\"image\": \"[^\"]*\"|\"image\": \"$img\"|" "$config"
-    install -m 755 "$repo/dot_local/bin/executable_dev" ~/.local/bin/dev
-    # A volume whose name isn't just letters: the trial must not share it with main.
-    sed -i 's|"mounts": \[|&\n    "source=main-go-cache,target=/tmp/go-cache,type=volume",|' "$config"
-    podman rm -f main >/dev/null   # the one `ci up` made; `dev` makes its own
-    echo "== dev (creates main)";     ~/.local/bin/dev true
-    cid() { podman inspect --format '{{.Id}}' main; }
-    first=$(cid)
-
-    # A fake gh: the check run on main failed / is still running, then passed.
-    stub=$(mktemp -d)
-    printf '#!/bin/sh\necho "completed failure"\n' > "$stub/gh"; chmod +x "$stub/gh"
-    echo "== dev --rebuild stops when the check run on main failed"
-    if out=$(PATH=$stub:$PATH DEV_REPO=o/r ~/.local/bin/dev --rebuild 2>&1); then
-      echo "$out"; echo "rebuild went on after a failed check run" >&2; exit 1
-    fi
-    grep -q "check run on main failed" <<<"$out" || { echo "$out"; echo "no message about the failed run" >&2; exit 1; }
-    test "$(cid)" = "$first" || { echo "main changed" >&2; exit 1; }
-    printf '#!/bin/sh\nf=%s/n\nif [ -e $f ]; then echo "completed success"; else touch $f; echo "in_progress "; fi\n' "$stub" > "$stub/gh"
-    echo "== dev --rebuild waits for the check run, then rebuilds"
-    out=$(PATH=$stub:$PATH DEV_REPO=o/r ~/.local/bin/dev --rebuild 2>&1) || { echo "$out"; exit 1; }
-    echo "$out"
-    grep -q "Waiting for the check run" <<<"$out" || { echo "did not wait" >&2; exit 1; }
-    grep -q "main dev container rebuilt" <<<"$out" || { echo "no rebuild" >&2; exit 1; }
-    second=$(cid); test "$second" != "$first" || { echo "main was not replaced" >&2; exit 1; }
-    podman volume exists main-go-cache || { echo "main's volume is gone" >&2; exit 1; }
-
-    echo "== dev --rebuild again: nothing changed, main stays"
-    out=$(~/.local/bin/dev --rebuild 2>&1) || { echo "$out"; exit 1; }
-    echo "$out"
-    grep -q "Unchanged" <<<"$out" || { echo "did not skip" >&2; exit 1; }
-    test "$(cid)" = "$second" || { echo "main was replaced although nothing changed" >&2; exit 1; }
-    echo "== dev --rebuild --force"
-    ~/.local/bin/dev --rebuild --force
-    third=$(cid); test "$third" != "$second" || { echo "--force did not replace main" >&2; exit 1; }
-
-    echo "== a volume that can't be renamed: refused, main stays"
-    cp "$config" "$stub/config.bak"
-    sed -i 's|"mounts": \[|&\n    "source=main-odd,readonly,target=/tmp/odd,type=volume",|' "$config"
-    if out=$(~/.local/bin/dev --rebuild --force 2>&1); then
-      echo "$out"; echo "rebuild went on with an unrenamed volume" >&2; exit 1
-    fi
-    grep -q "isn't renamed" <<<"$out" || { echo "$out"; echo "no refusal message" >&2; exit 1; }
-    cp "$stub/config.bak" "$config"
-    test "$(cid)" = "$third" || { echo "main changed" >&2; exit 1; }
-
-    echo "== the new main fails its check: the old one comes back"
-    # Only main's volume has the marker, so the trial passes and main fails.
-    podman exec main touch /var/tmp/fail-main-check
-    if out=$(DEV_REBUILD_CHECK='test ! -e /var/tmp/fail-main-check' ~/.local/bin/dev --rebuild --force 2>&1); then
-      echo "$out"; echo "rebuild reported success" >&2; exit 1
-    fi
-    echo "$out"
-    grep -q "rolled back" <<<"$out" || { echo "no rollback" >&2; exit 1; }
-    test -n "$(podman ps -q --filter name=^main$)" || { echo "main is not running" >&2; exit 1; }
-    podman exec main rm -f /var/tmp/fail-main-check
-
-    echo "== left behind?"
-    podman ps -a --format '{{.Names}}' | grep -x main-next && { echo "main-next left behind" >&2; exit 1; }
-    podman volume ls -q --filter name=^main-next- | grep . && { echo "main-next volumes left behind" >&2; exit 1; }
-    echo "nothing: ok"
+  # podman-auto-update.service with a new image under the same name: main runs it.
+  update)
+    old=$(main_image)
+    podman build -q -t "$ci_image" - <<<"FROM $ci_image
+LABEL ci.update=new" >/dev/null
+    new=$(podman image inspect --format '{{.Id}}' "$ci_image")
+    [ "$new" != "$old" ] || { echo "FAIL: the test image didn't change" >&2; exit 1; }
+    systemctl --user start podman-auto-update.service
+    [ "$(main_image)" = "$new" ] || { echo "FAIL: main doesn't run the new image" >&2; exit 1; }
+    healthy
+    echo "ok    auto-update moved main to the new image"
     ;;
-  logs)           podman logs main; podman exec main cat /tmp/podman-service.log ;;
-  *) echo "usage: ci setup <image> | up | check | testcontainers | restart | rebuild | logs" >&2; exit 2 ;;
+  # A new image that doesn't come up healthy (no claude): the unit fails, main is back
+  # on the previous image and healthy.
+  rollback)
+    good=$(main_image)
+    podman build -q -t "$ci_image" - <<<"FROM $ci_image
+RUN rm -f /home/vscode/.local/bin/claude" >/dev/null
+    if systemctl --user start podman-auto-update.service; then
+      echo "FAIL: podman-auto-update.service succeeded with a broken image" >&2; exit 1
+    fi
+    journalctl --user -u podman-auto-update.service -n 30 --no-pager -o cat
+    [ "$(systemctl --user is-failed podman-auto-update.service)" = failed ] ||
+      { echo "FAIL: the service isn't marked failed" >&2; exit 1; }
+    journalctl --user -u podman-auto-update.service -n 30 --no-pager -o cat | grep -q 'rolled back' ||
+      { echo "FAIL: no 'rolled back' in the output" >&2; exit 1; }
+    [ "$(main_image)" = "$good" ] || { echo "FAIL: main isn't back on the previous image" >&2; exit 1; }
+    healthy
+    echo "ok    broken image: update failed, main is back on the previous image and healthy"
+    ;;
+  timer)
+    systemctl --user is-enabled podman-auto-update.timer
+    systemctl --user is-active podman-auto-update.timer
+    show=$(systemctl --user show podman-auto-update.timer -p TimersCalendar -p RandomizedDelayUSec -p Persistent)
+    echo "$show"
+    [ "$(grep -o 'OnCalendar=' <<<"$show" | wc -l)" = 1 ] || { echo "FAIL: not exactly one OnCalendar" >&2; exit 1; }
+    grep -q 'OnCalendar=Sat \*-\*-\* 23:00:00 Asia/Kolkata' <<<"$show" || { echo "FAIL: not Saturday 23:00 IST" >&2; exit 1; }
+    grep -q '^RandomizedDelayUSec=0$' <<<"$show" || { echo "FAIL: a random delay is set" >&2; exit 1; }
+    grep -q '^Persistent=yes$' <<<"$show" || { echo "FAIL: not persistent" >&2; exit 1; }
+    next=$(systemctl --user show podman-auto-update.timer -p NextElapseUSecRealtime --value)
+    when=$(TZ=Asia/Kolkata date -d "$next" '+%a %H:%M')
+    [ "$when" = "Sat 23:00" ] || { echo "FAIL: next run is '$when' ($next), not Sat 23:00 IST" >&2; exit 1; }
+    echo "ok    timer enabled; next run $next ($when IST)"
+    ;;
+  logs)
+    journalctl --user -u main -u podman-auto-update --no-pager | tail -100
+    podman logs main
+    podman exec main cat /tmp/podman-service.log
+    ;;
+  *) echo "usage: ci setup <image> | up | check | testcontainers | restart | update | rollback | timer | logs" >&2; exit 2 ;;
 esac
