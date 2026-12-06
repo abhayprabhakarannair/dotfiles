@@ -57,9 +57,11 @@ case $1 in
     # The drop-in must really override the unit: the generated service runs the CI
     # image, with the local auto-update policy, and the registry's image is gone.
     gen=$($quadlet -dryrun -user)
-    grep -q "$ci_image" <<<"$gen" || { echo "FAIL: ci.conf didn't set the image" >&2; exit 1; }
-    grep -q 'io.containers.autoupdate=local' <<<"$gen" || { echo "FAIL: ci.conf didn't set AutoUpdate=local" >&2; exit 1; }
-    ! grep -q 'ghcr.io' <<<"$gen" || { grep -n 'ghcr.io' <<<"$gen"; echo "FAIL: the generated unit still names the registry image" >&2; exit 1; }
+    # The X-Container section echoes every Image= line of the source; ExecStart is what runs.
+    start=$(grep '^ExecStart=' <<<"$gen")
+    grep -q -- " $ci_image" <<<"$start" || { echo "FAIL: ci.conf didn't set the image: $start" >&2; exit 1; }
+    ! grep -q 'ghcr.io' <<<"$start" || { echo "FAIL: ExecStart still runs the registry image" >&2; exit 1; }
+    grep -q 'io.containers.autoupdate=local' <<<"$start" || { echo "FAIL: ci.conf didn't set AutoUpdate=local" >&2; exit 1; }
     echo "ok    ci.conf overrides the image (quadlet -dryrun shows $ci_image)"
     systemctl --user daemon-reload
     timeout 300 systemctl --user start main
