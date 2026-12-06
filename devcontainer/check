@@ -36,6 +36,16 @@ done
 check "docker compose"             docker compose version
 check "dotfiles applied (chezmoi verify)" chezmoi verify
 
+echo "== Herdr (mephisto's, through the mounts)"
+check "hc runs (mephisto's binary)"  hc --version
+# The core starts on demand on mephisto; it may be down at a rebuild after a boot.
+if [ -S "${HC_SOCKET-}" ]; then
+  check "hc reaches mephisto's core"  hc ls
+  check "hc runs a command there"     bash -c 'hc run --rm --no-notify --cwd / "echo herdr-ok" | grep -q herdr-ok'
+else
+  echo "skip  hc reaches mephisto's core (not running)"
+fi
+
 echo "== podman inside"
 check "newuidmap has file capabilities" bash -c 'getcap /usr/bin/newuidmap | grep -q cap_setuid'
 check "IDs for its containers"     test "$(getsubids vscode)" = "0: vscode 100000 65536"

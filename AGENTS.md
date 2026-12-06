@@ -38,6 +38,9 @@ started.
   (`devcontainer.json`, `claude-code/managed-settings.json`) is deliberately outside
   `~/Projects`, so agents can't change their own sandbox. Propose changes to it in a
   PR; never work around it (remounting, editing host files, using the host's podman).
+  The one way out is on purpose: `hc` reaches mephisto's Herdr, and what it starts
+  runs on mephisto as abhay (docs/mephisto.md, *Herdr from inside*). Use it for
+  terminals and agents, not to change the container's config.
 - **CI decides.** A change is done when CI is green. Test what you change the way
   mephisto runs it. When a new kind of failure is possible, add a check to
   `devcontainer/check` (or `tests/ci`) and show that it fails without your fix. If
