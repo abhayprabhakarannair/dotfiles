@@ -89,13 +89,15 @@ jobs:
             -v "$GITHUB_WORKSPACE:/ci/repo:ro" -v "$RUNNER_TEMP:/ci/tmp:ro" \
             -v mephisto-home:/var/home/abhay \
             "$MEPHISTO" /sbin/init
-          # systemd's bus isn't there for the first moments after start
-          for i in $(seq 60); do
+          # systemd's bus isn't there for the first moments after start; then wait until
+          # boot has finished (degraded is normal here: see the failed units below).
+          for i in $(seq 120); do
             state=$(sudo podman exec mephisto systemctl is-system-running 2>&1 || true)
-            case $state in degraded|running|starting|initializing) break ;; esac
+            case $state in degraded|running) break ;; esac
             sleep 1
           done
-          case $state in degraded|running) ;; *) sudo podman exec mephisto systemctl is-system-running --wait ;; esac
+          echo "system: $state"
+          case $state in degraded|running) ;; *) echo "boot didn't finish: $state" >&2; exit 1 ;; esac
           # In a container these units fail anyway: bootloader, clock and greenboot.
           # Any other failed unit is a real problem.
           sudo podman exec mephisto systemctl --failed --no-pager --plain --no-legend | tee "$RUNNER_TEMP/failed.txt"
