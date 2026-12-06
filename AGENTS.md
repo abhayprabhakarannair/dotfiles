@@ -49,6 +49,10 @@ started.
   (e.g. `README.md`, `TODO.md`, `AGENTS.md`, `CLAUDE.md`, `docs`, `devcontainer`).
 - After a merge, mephisto needs `chezmoi update`. For a new image, wait until the
   `check` run on `main` has finished publishing, then run `dev --rebuild`.
+- **Keep it minimal.** Don't add tools or config nobody asked for; the owner has
+  turned down go/node/uv, rust, aliases, gh config, allowed_signers,
+  init.defaultBranch and a CI render job.
+- **Never apply chezmoi on the laptop (daredevil)** without the owner's OK.
 
 ## Lessons already learned (don't repeat them)
 
@@ -65,6 +69,12 @@ started.
   fails the build if a needed tool is missing: add to that list.
 - In CI, the runner's own podman differs from mephisto's (Ubuntu, older, uid 1001).
   Test in the mephisto stand-in, not on the runner.
+- chezmoi replaces files atomically, so a bind mount of a single file goes stale:
+  managed settings are mounted as a folder (`claude-code/`).
+- `podman exec` doesn't pass SIGHUP on, so closing a terminal left Claude running
+  in the container: `dev` hangs up its process inside on exit (pid file in `/tmp`).
+- Plain SSH `claude` sessions don't show in the Herdr phone app: outside Herdr,
+  `claude` starts itself with `hc run --bg` and `hc attach`.
 
 ## Writing style (commits, PRs, docs, comments)
 
