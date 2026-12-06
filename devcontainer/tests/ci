@@ -12,9 +12,11 @@ quadlet=/usr/libexec/podman/quadlet
 main_image() { podman inspect --format '{{.Image}}' main; }
 # A new image of the same name: the current one plus one more Containerfile line.
 build() {
-  local d; d=$(mktemp -d)
+  # The stand-in's /var/tmp is an overlay, where podman can't overlay the build context:
+  # use a folder of abhay's home (a volume).
+  local d; mkdir -p ~/.cache/ci-tmp; d=$(mktemp -d -p ~/.cache/ci-tmp)
   printf 'FROM %s\n%s\n' "$ci_image" "$1" > "$d/Containerfile"
-  podman build -q -t "$ci_image" "$d" >/dev/null
+  TMPDIR=~/.cache/ci-tmp podman build -q -t "$ci_image" "$d" >/dev/null
   rm -rf "$d"
 }
 # main is active and its health check passes
