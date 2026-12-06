@@ -1,9 +1,11 @@
 {{- if eq .chezmoi.hostname "mephisto" -}}
 #!/bin/sh
-# systemd only sees new or changed user units after a reload; then start the timer.
+# systemd only sees new or changed user units after a reload; then start the timers.
 # Reruns whenever these change:
 # hc-update.service {{ include "dot_config/systemd/user/hc-update.service" | sha256sum }}
 # hc-update.timer {{ include "dot_config/systemd/user/hc-update.timer" | sha256sum }}
+# dev-rebuild.service {{ include "dot_config/systemd/user/dev-rebuild.service" | sha256sum }}
+# dev-rebuild.timer {{ include "dot_config/systemd/user/dev-rebuild.timer" | sha256sum }}
 systemctl --user daemon-reload
-systemctl --user start hc-update.timer
+systemctl --user start hc-update.timer dev-rebuild.timer
 {{ end -}}

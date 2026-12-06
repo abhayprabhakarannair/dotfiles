@@ -15,7 +15,7 @@ sh -c "$(curl -fsLS get.chezmoi.io)" -- init --apply abhayprabhakarannair
 | bash (`~/.bash_profile` just loads `~/.bashrc`) | `dot_bashrc.tmpl`, `dot_bash_profile` |
 | tools (mise), per machine | `dot_config/mise/` |
 | mephisto: the main dev container, and `dev` to use it | `dot_config/devcontainers/main/`, `dot_local/bin/executable_dev` |
-| mephisto: `claude` runs `dev claude` in a Herdr terminal; weekly `hc update` (Herdr) | `dot_local/bin/executable_claude`, `dot_config/systemd/user/`, `.chezmoiscripts/` |
+| mephisto: `claude` runs `dev claude` in a Herdr terminal; weekly `hc update` (Herdr) and container rebuild | `dot_local/bin/executable_claude`, `dot_config/systemd/user/`, `.chezmoiscripts/` |
 
 Day to day:
 
