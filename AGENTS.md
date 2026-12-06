@@ -52,7 +52,7 @@ of mephisto's own OS image** (from the furnace repo), as abhay. It runs
   `devcontainer/check` (or `tests/ci`) and show that it fails without your fix. If
   something can't be tested, say so in the PR.
 - **New top-level files** must go into `.chezmoiignore` unless they belong in `~`
-  (e.g. `README.md`, `TODO.md`, `AGENTS.md`, `CLAUDE.md`, `docs`, `devcontainer`).
+  (e.g. `README.md`, `AGENTS.md`, `CLAUDE.md`, `docs`, `devcontainer`).
 - After a merge, mephisto needs `chezmoi update`. For a new image, wait until the
   `check` run on `main` has finished publishing, then run `dev --rebuild`.
 - **Keep it minimal.** Don't add tools or config nobody asked for; the owner has
