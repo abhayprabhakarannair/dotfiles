@@ -35,32 +35,7 @@ tests `main`'s dotfiles instead of the PR's.
 
 ## 2. Make `dev --rebuild` safe and quiet
 
-**Bugs:**
-- It removes `main` before the new one exists, and creating it needs the network
-  (fixed by item 1). Keep the old image ID, and recreate `main` from it if the new
-  `main` fails its check.
-- It pulls quietly and doesn't wait for CI: on 2026-12-06 a rebuild right after a
-  merge got the old image without a word. Before pulling, wait for the latest `check`
-  run on `main` (`gh run list -w check -b main -L1`), and stop if it failed. After
-  pulling, print the image's commit (from the revision label), and say when it's
-  unchanged.
-- The Sunday timer never runs `chezmoi update` on mephisto, so `dev`,
-  `devcontainer.json` and the units go stale. Add
-  `ExecStartPre=chezmoi update --no-tty --force`.
-- The trial's volume rename only matches `[a-z]*`: a volume named `main-go-cache`
-  would be shared with `main` (podman state corruption). Use `[^,]*`, and refuse to go
-  on if any `source=main-…,type=volume` is left unrenamed.
-
 **Risks:**
-- `dev` and `dev --rebuild` can race: wrap both `devcontainer up` paths in
-  `flock ~/.cache/dev.lock`.
-- A leftover `main-next` (rebuild killed) has `--restart=unless-stopped` and blocks
-  the next rebuild: run `podman rm -f main-next` first.
-- Agents are killed every Sunday even when nothing changed: skip the swap when the
-  image and dotfiles commit are the same (`--force` to override).
-- Storage grows: in one day `main` had 2.3 GB of unused images and 940 MB in
-  `/var/tmp`. After the swap, run `podman exec main podman system prune -af --filter
-  until=168h`; `init` deletes old `/var/tmp` entries.
 - A slow OS update can reboot mephisto in the middle of the 03:30 rebuild: skip it
   while bootc is applying an update, or move it later.
 
@@ -79,12 +54,3 @@ tests `main`'s dotfiles instead of the PR's.
 - Docs: a short "after Sunday or a reboot" section (sessions are gone, and
   `claude --continue` / `/resume` brings them back); does Herdr's server restart at
   boot?
-
-## 3. Skip the build when only docs change
-
-Every PR builds and tests the full image, even when it changes only docs (furnace#14,
-docs only, took 14 minutes). A workflow-level `paths:` filter won't do: a required
-check that never runs leaves the PR waiting forever. Instead, add a first step to the
-job that diffs the PR against its base. When only `*.md`, `docs/` or `TODO.md`
-changed, skip the build and test steps, so the job still passes quickly. On `main`,
-`schedule` and `workflow_dispatch`, always run in full.

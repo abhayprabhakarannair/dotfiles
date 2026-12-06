@@ -10,6 +10,9 @@ Type=oneshot
 # `dev --rebuild` pulls the image, then builds and checks a trial container
 # (main-next); if either fails, main stays as it is. Retry: a download or a
 # check can fail for a moment (network).
+# First the latest dotfiles on mephisto itself: `dev`, devcontainer.json and these
+# units would stay as they were at the last manual `chezmoi update`.
+ExecStartPre=chezmoi update --no-tty --force
 ExecStart=%h/.local/bin/dev --rebuild
 Restart=on-failure
 RestartSec=15min
