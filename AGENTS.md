@@ -25,8 +25,7 @@ of mephisto's own OS image** (from the furnace repo), as abhay. It runs
 `devcontainer-check`, a Testcontainers run, a restart, and `dev --rebuild` end to end
 (`devcontainer/tests/ci`). It publishes to
 `ghcr.io/abhayprabhakarannair/dotfiles/devcontainer` only from `main`.
-`docs/mephisto.md` is the runbook. `TODO.md` lists agreed next steps, not yet
-started.
+`docs/mephisto.md` is the runbook.
 
 ## Working rules
 
