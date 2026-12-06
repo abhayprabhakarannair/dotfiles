@@ -75,10 +75,10 @@ Environment=HC_SOCKET=/run/host-herdr/default.sock
 # back. The startup check, not HealthStartPeriod: failures during a start period
 # don't count, and the next try waits the full HealthInterval, so a broken image
 # would hang "activating" until the timeout instead of failing.
-HealthStartupCmd=sh -c 'podman --remote info >/dev/null && /home/vscode/.local/bin/claude --version && hc --version'
+HealthStartupCmd=sh -c 'podman --remote info >/dev/null && /home/vscode/.local/bin/claude-typo --version && hc --version'
 HealthStartupInterval=2s
 HealthStartupRetries=30
-HealthCmd=sh -c 'podman --remote info >/dev/null && /home/vscode/.local/bin/claude --version && hc --version'
+HealthCmd=sh -c 'podman --remote info >/dev/null && /home/vscode/.local/bin/claude-typo --version && hc --version'
 HealthInterval=5m
 Notify=healthy
 
