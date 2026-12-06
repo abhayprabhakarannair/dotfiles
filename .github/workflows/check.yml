@@ -67,6 +67,7 @@ jobs:
       # unconfined programs (podman inside the container), mephisto's Alma doesn't.
       - name: Make the runner like mephisto
         run: |
+          podman --version
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           echo "$USER:524288:1048576" | sudo tee /etc/subuid /etc/subgid
           podman system migrate

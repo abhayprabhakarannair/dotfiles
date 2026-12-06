@@ -15,7 +15,10 @@ RUN dnf -y install --setopt=install_weak_deps=False \
 
 # You, as on mephisto: uid 1000, sudo without a password. Folders that the mounts
 # in devcontainer.json land in exist already, so they stay yours, not root's.
+# Home 755, not useradd's 700: podman must read it to copy the image for a uid
+# mapping that differs (CI runs as uid 1001).
 RUN useradd --uid 1000 --user-group --shell /bin/bash vscode \
+ && chmod 755 /home/vscode \
  && echo 'vscode ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/vscode \
  && chmod 440 /etc/sudoers.d/vscode \
  && install -d -o vscode -g vscode -m 700 /home/vscode/.ssh \
