@@ -41,10 +41,17 @@
     "source=${localEnv:HOME}/.config/gh,target=/home/vscode/.config/gh,type=bind,readonly",
     "source=${localEnv:HOME}/.ssh/github,target=/home/vscode/.ssh/github,type=bind,readonly",
     "source=${localEnv:HOME}/.ssh/github.pub,target=/home/vscode/.ssh/github.pub,type=bind,readonly",
-    // Podman inside: its images and containers, kept across the weekly rebuild.
-    "source=main-podman,target=/home/vscode/.local/share/containers,type=volume"
+    // Podman inside: its images and containers, kept across the weekly rebuild; and
+    // /var/tmp, where builds and pulls stage files. Both on volumes: the container's
+    // own files are an overlay, and podman can't put an overlay on an overlay.
+    "source=main-podman,target=/home/vscode/.local/share/containers,type=volume",
+    "source=main-tmp,target=/var/tmp,type=volume"
   ],
-  "containerEnv": { "CLAUDE_CONFIG_DIR": "/home/vscode/.claude" },
+  "containerEnv": {
+    "CLAUDE_CONFIG_DIR": "/home/vscode/.claude",
+    // Your time, not UTC (the image's default): Claude Code's usage limits, logs, `date`.
+    "TZ": "Asia/Kolkata"
+  },
 
   // Once, when the container is created: Claude Code (Anthropic's native installer,
   // updates itself), then these dotfiles.

@@ -21,11 +21,14 @@ if [ "${1-}" = --rebuild ]; then
   podman pull -q "$(sed -n 's/^ *"image": *"\([^"]*\)".*/\1/p' "$config")" >/dev/null
 
   # 2. A trial container next to main, which keeps running: the same config, but
-  #    named main-next, with its own podman volume (two containers' podman on one
-  #    volume would reset each other's state). It must pass devcontainer-check.
+  #    named main-next, with its own volumes (main-X becomes main-next-X: two
+  #    containers' podman on one volume would reset each other's state). It must
+  #    pass devcontainer-check.
   trial=$(mktemp -d)
-  trap 'podman rm -f main-next >/dev/null 2>&1; podman volume rm -f main-next-podman >/dev/null 2>&1; rm -rf "$trial"' EXIT
-  sed -e 's/"--name=main"/"--name=main-next"/' -e 's/source=main-podman,/source=main-next-podman,/' \
+  trap 'podman rm -f main-next >/dev/null 2>&1
+        podman volume ls -q --filter name=^main-next- | xargs -r podman volume rm -f >/dev/null 2>&1
+        rm -rf "$trial"' EXIT
+  sed -e 's/"--name=main"/"--name=main-next"/' -e 's/source=main-\([a-z]*\),target=/source=main-next-\1,target=/g' \
     "$config" > "$trial/devcontainer.json"
   topts=(--docker-path podman --workspace-folder "$projects" --config "$trial/devcontainer.json")
   echo "Trying the new container (main-next)..."

@@ -39,7 +39,18 @@ case $1 in
                     /tmp/tc/bin/pip install -q testcontainers &&
                     /tmp/tc/bin/python devcontainer/tests/testcontainers_smoke.py' ;;
   # After a reboot podman-restart starts it again, without the CLI's commands.
-  restart)        podman restart main ;;
+  # A restart keeps the boot ID, a reboot doesn't: so check what matters, that
+  # nothing from before is left in the runtime folder (podman refuses to run on
+  # state stamped with an old boot ID).
+  restart)
+    podman exec main touch /run/user/1000/from-before-restart
+    podman restart main
+    sleep 2
+    if podman exec main test -e /run/user/1000/from-before-restart; then
+      echo "FAIL: /run/user/1000 kept its contents across a restart" >&2; exit 1
+    fi
+    echo "ok    runtime folder is fresh after a restart"
+    ;;
   # `dev` and `dev --rebuild` themselves, as on mephisto: mise's devcontainer CLI,
   # ~/Projects, and the image pulled from a registry (a local one here).
   rebuild)
@@ -60,7 +71,7 @@ case $1 in
     echo "== dev devcontainer-check"; ~/.local/bin/dev devcontainer-check
     echo "== left behind?"
     podman ps -a --format '{{.Names}}' | grep -x main-next && { echo "main-next left behind" >&2; exit 1; }
-    podman volume exists main-next-podman && { echo "main-next-podman left behind" >&2; exit 1; }
+    podman volume ls -q --filter name=^main-next- | grep . && { echo "main-next volumes left behind" >&2; exit 1; }
     echo "nothing: ok"
     ;;
   logs)           podman logs main; podman exec main cat /tmp/podman-service.log ;;

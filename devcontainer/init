@@ -4,6 +4,10 @@
 set -u
 
 user=vscode
+# A fresh runtime folder on every start, as a machine's /run is after a boot. It
+# lives in the container's own files, so it survives a restart: after mephisto
+# reboots, podman would find state stamped with the old boot ID and refuse to run.
+sudo -n rm -rf "$XDG_RUNTIME_DIR"
 sudo -n install -d -o "$user" -g "$user" -m 700 "$XDG_RUNTIME_DIR"
 as_user=(); [ "$(id -u)" = 0 ] && as_user=(sudo -u "$user" env XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR")
 
