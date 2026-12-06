@@ -49,12 +49,20 @@ ENV XDG_RUNTIME_DIR=/run/user/1000 \
     DOCKER_HOST=unix:///run/user/1000/podman/podman.sock \
     TESTCONTAINERS_RYUK_DISABLED=true
 
+# Every tool the setup below, devcontainer-init and devcontainer-check
+# use must be here: a missing one fails the build, not the container.
+RUN for c in bash sudo curl chezmoi git gh jq rg hostname podman docker getcap getsubids \
+             newuidmap newgidmap pgrep python3 \
+             /usr/libexec/docker/cli-plugins/docker-compose /usr/libexec/catatonit/catatonit; do \
+      command -v "$c" >/dev/null || { echo "missing: $c" >&2; exit 1; }; \
+    done
+
 # Claude Code (Anthropic's native installer; it updates itself: the binary lives in
 # ~/.local/share/claude/versions, in the container's own files). Before the dotfiles
 # layer, so a dotfiles change doesn't reinstall it. ~/.claude is emptied: the
 # claude-shared mount covers it, and nothing of the install may end up in the image.
 # (sudo, not USER vscode: the image's own user stays unset, as the container's start needs.)
-RUN sudo -u vscode -H bash -euc 'curl -fsSL https://claude.ai/install.sh | bash \
+RUN sudo -u vscode -H bash -euo pipefail -c 'curl -fsSL https://claude.ai/install.sh | bash \
  && ~/.local/bin/claude --version \
  && rm -rf ~/.claude ~/.claude.json && mkdir ~/.claude'
 
@@ -65,14 +73,6 @@ COPY --chown=vscode:vscode . /home/vscode/.local/share/chezmoi
 RUN sudo -u vscode -H bash -euc 'mkdir -p ~/.config/chezmoi \
  && printf "[data.chezmoi]\nhostname = \"main\"\n" > ~/.config/chezmoi/chezmoi.toml \
  && chezmoi apply && chezmoi verify'
-
-# Every tool the setup below, devcontainer-init and devcontainer-check
-# use must be here: a missing one fails the build, not the container.
-RUN for c in bash sudo curl chezmoi git gh jq rg hostname podman docker getcap getsubids \
-             newuidmap newgidmap pgrep python3 \
-             /usr/libexec/docker/cli-plugins/docker-compose /usr/libexec/catatonit/catatonit; do \
-      command -v "$c" >/dev/null || { echo "missing: $c" >&2; exit 1; }; \
-    done
 
 # On every start (a reboot too): the runtime folder and podman's API, then wait.
 # catatonit reaps orphaned processes and passes stop signals on.
