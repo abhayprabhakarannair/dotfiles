@@ -79,3 +79,12 @@ tests `main`'s dotfiles instead of the PR's.
 - Docs: a short "after Sunday or a reboot" section (sessions are gone, and
   `claude --continue` / `/resume` brings them back); does Herdr's server restart at
   boot?
+
+## 3. Skip the build when only docs change
+
+Every PR builds and tests the full image, even when it changes only docs (furnace#14,
+docs only, took 14 minutes). A workflow-level `paths:` filter won't do: a required
+check that never runs leaves the PR waiting forever. Instead, add a first step to the
+job that diffs the PR against its base. When only `*.md`, `docs/` or `TODO.md`
+changed, skip the build and test steps, so the job still passes quickly. On `main`,
+`schedule` and `workflow_dispatch`, always run in full.
