@@ -98,7 +98,8 @@ case $1 in
   # (podman refuses to run on state stamped with an old boot ID).
   restart)
     podman exec main touch /run/user/1000/from-before-restart /home/vscode/from-before-restart
-    podman exec -u vscode main podman pull -q quay.io/podman/hello >/dev/null
+    # A fresh image (imported now): init's prune removes unused images older than a week.
+    podman exec -u vscode main sh -c 'tar -cf - -T /dev/null | podman import -q - localhost/ci-kept:latest' >/dev/null
     before=$(podman inspect --format '{{.Id}}' main)
     systemctl --user restart main
     healthy
@@ -106,7 +107,7 @@ case $1 in
     if podman exec main test -e /run/user/1000/from-before-restart -o -e /home/vscode/from-before-restart; then
       echo "FAIL: a file from before the restart is still there" >&2; exit 1
     fi
-    podman exec -u vscode main podman image exists quay.io/podman/hello ||
+    podman exec -u vscode main podman image exists localhost/ci-kept:latest ||
       { echo "FAIL: the inner image in main-podman is gone" >&2; exit 1; }
     podman logs main 2>&1 | grep -q 'init: pruned the inner podman' ||
       { echo "FAIL: init's prune of the inner podman didn't run" >&2; podman logs main >&2; exit 1; }
