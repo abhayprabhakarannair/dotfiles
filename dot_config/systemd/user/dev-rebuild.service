@@ -16,4 +16,4 @@ ExecStartPre=chezmoi update --no-tty --force
 ExecStart=%h/.local/bin/dev --rebuild
 Restart=on-failure
 RestartSec=15min
-TimeoutStartSec=30min
+TimeoutStartSec=1h

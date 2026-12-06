@@ -38,16 +38,18 @@ if [ "${1-}" = --rebuild ]; then
   if [ -z "$repo" ] || ! command -v gh >/dev/null; then
     echo "warning: can't look up the check run on main (no gh, or the image isn't from ghcr.io): going on." >&2
   else
-    for _ in $(seq 120); do
+    run=
+    for _ in $(seq 80); do
       run=$(gh run list -R "$repo" -w check -b main -L1 --json status,conclusion -q '.[0] | "\(.status) \(.conclusion)"') || run=
       case $run in
         "completed success") break ;;
         "completed "*) echo "The latest check run on main failed ($run): no new image. main is unchanged." >&2; exit 1 ;;
         "") echo "warning: gh couldn't list the check runs: going on." >&2; break ;;
       esac
-      echo "Waiting for the check run on main ($run)..."
+      echo "Waiting for the check run on main (${run:-none})..."
       sleep 15
     done
+    case $run in "completed success"|"") ;; *) echo "The check run on main didn't finish in 20 minutes ($run): main is unchanged." >&2; exit 1 ;; esac
   fi
 
   # 1. The newest image. If it can't be pulled, stop here: main stays as it is.
@@ -98,8 +100,11 @@ if [ "${1-}" = --rebuild ]; then
     if [ -n "$old" ]; then
       echo "Rolling back: recreating main from the old image..." >&2
       podman tag "$old" "$image"   # the config's image name now means the old one
-      devup "${opts[@]}" --remove-existing-container >/dev/null || true
-      echo "main was rolled back to the old image." >&2
+      if devup "${opts[@]}" --remove-existing-container >/dev/null; then
+        echo "main was rolled back to the old image." >&2
+      else
+        echo "The rollback failed too: main is gone. Start it with dev." >&2
+      fi
     fi
     exit 1
   fi
@@ -108,7 +113,7 @@ if [ "${1-}" = --rebuild ]; then
   # 4. Images no longer used: the previous image, once `latest` moved on; and inside
   #    main, podman's images and containers older than a week.
   podman image prune -f >/dev/null
-  podman exec main podman system prune -af --filter until=168h >/dev/null ||
+  podman exec -u vscode main podman system prune -af --filter until=168h >/dev/null ||
     echo "warning: couldn't prune inside main." >&2
   echo "main dev container rebuilt."
   exit
