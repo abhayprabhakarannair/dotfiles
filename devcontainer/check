@@ -27,6 +27,7 @@ check "user vscode, uid 1000"      test "$(id -un):$(id -u)" = vscode:1000
 check "sudo without a password"    sudo -n true
 check "hostname main"              test "$(uname -n)" = main
 check "home folders are yours"     test -O ~ -a -O ~/.ssh -a -O ~/.config -a -O ~/.local/share/containers
+check "time zone: India (IST)"      test "$(date +%Z)" = IST
 
 echo "== tools"
 for c in git gh jq rg curl claude chezmoi podman docker; do
@@ -52,6 +53,11 @@ check "published port"             bash -c "
 check "exec"                       docker exec "$p-web" true
 check "logs"                       bash -c "docker run --name $p-logs docker.io/library/alpine:latest echo hello-logs >/dev/null &&
   docker logs $p-logs | grep -q hello-logs"
+b=$(mktemp -d)
+printf 'hello-build\n' > "$b/file"
+printf 'FROM docker.io/library/alpine:latest\nCOPY file /file\nRUN grep -q hello-build /file\n' > "$b/Containerfile"
+check "podman build (COPY, RUN)"   podman build -q -t "localhost/$p-build" "$b"
+podman rmi -f "localhost/$p-build" >/dev/null 2>&1; rm -rf "$b"
 d=$(mktemp -d)
 cat > "$d/compose.yaml" <<YAML
 name: $p
