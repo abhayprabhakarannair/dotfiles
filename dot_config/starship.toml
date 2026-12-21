@@ -1,1 +1,36 @@
 "$schema" = "https://starship.rs/config-schema.json"
+
+format = """
+$directory($git_branch$git_state$git_status)
+$time $hostname $username $container$jobs$cmd_duration$character"""
+
+[directory]
+style = "bold cyan"
+truncate_to_repo = false
+truncation_length = 1
+fish_style_pwd_dir_length = 1
+
+[git_branch]
+format = "[\\[[$branch$tag](bold green)\\]](bold white)"
+
+[git_status]
+format = '( [\[$conflicted$deleted$renamed$modified$staged$untracked$ahead_behind\]]($style))'
+
+[hostname]
+ssh_only = false
+format = "[$hostname]($style)"
+style = "bold white"
+
+[username]
+show_always = true
+style_user = "bold white"
+format = "[$user]($style)"
+
+[time]
+disabled = false
+format = "[$time]($style)"
+time_format = "%H:%M"
+
+[character]
+success_symbol = "[»](bold green)"
+error_symbol = "[»](bold red)"
