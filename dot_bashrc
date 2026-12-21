@@ -9,6 +9,23 @@ if ! [[ "$PATH" =~ "$HOME/.local/bin:$HOME/bin:" ]]; then
 fi
 export PATH
 
+export EDITOR=nvim
+export VISUAL=nvim
+
+HISTSIZE=100000
+HISTFILESIZE=100000
+HISTCONTROL=ignoreboth:erasedups
+HISTTIMEFORMAT='%F %T  '
+shopt -s histappend cmdhist
+
+shopt -s autocd cdspell dirspell globstar checkwinsize
+
+alias ll='ls -lh --color=auto --group-directories-first'
+alias la='ls -lAh --color=auto --group-directories-first'
+alias ..='cd ..'
+alias ...='cd ../..'
+alias vim=nvim
+
 if [ -d ~/.bashrc.d ]; then
     for rc in ~/.bashrc.d/*; do
         if [ -f "$rc" ]; then
@@ -21,3 +38,5 @@ unset rc
 if command -v starship >/dev/null; then
     eval "$(starship init bash)"
 fi
+
+PROMPT_COMMAND="${PROMPT_COMMAND:+$PROMPT_COMMAND;}history -a"
