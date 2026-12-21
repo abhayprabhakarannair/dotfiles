@@ -16,3 +16,7 @@ rustup default stable && rustup component add rust-analyzer
 ```
 
 `dev` enters the box, `dev-add <pkg>` adds packages (not `apt`), `dev-rebuild` recreates it.
+
+## desktop
+
+MangoWC + Quickshell (shell adapted from [OMDE](https://github.com/arslan1510/OMDE)), Rose Pine dark/Dawn. `SUPER+SHIFT+t` or the bar's moon/sun switches light and dark. Yazi is the file manager and file picker. `qs-dmenu` is a dmenu for scripts.
