@@ -1,0 +1,6 @@
+[dev]
+image=docker.io/library/debian:13
+pull=true
+additional_packages="curl gnupg ca-certificates rustup build-essential mold cmake git openssh-client pkg-config libssl-dev wl-clipboard"
+init_hooks="sh {{ .chezmoi.homeDir }}/.config/distrobox/dev-init.sh"
+exported_apps="/usr/share/applications/com.anthropic.Claude.desktop"
