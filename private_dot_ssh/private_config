@@ -1,0 +1,19 @@
+Host github.com
+    User git
+    IdentityFile ~/.ssh/github
+    IdentitiesOnly yes
+
+Host whatbox
+    User yahba
+    HostName apps.timelywarthog.box.ca
+    IdentityFile ~/.ssh/whatbox
+    IdentitiesOnly yes
+
+Host mephisto
+    User abhay
+    IdentityFile ~/.ssh/mephisto
+    IdentitiesOnly yes
+
+Host *
+    IdentitiesOnly yes
+    AddKeysToAgent yes
