@@ -25,7 +25,7 @@ Singleton {
             state.path = path;
         else
             override = path;
-        Hooks.run("wallpaperChanged", { OMDE_FILE: path });
+        Hooks.run("wallpaperChanged", { QS_FILE: path });
     }
 
     // At startup, keep the saved image while it is still in the folder.

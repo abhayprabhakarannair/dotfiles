@@ -19,4 +19,4 @@ rustup default stable && rustup component add rust-analyzer
 
 ## desktop
 
-MangoWC + Quickshell (shell adapted from [OMDE](https://github.com/arslan1510/OMDE)), Rose Pine dark/Dawn. `SUPER+SHIFT+t` or the bar's moon/sun switches light and dark. Yazi is the file manager and file picker. `qs-dmenu` is a dmenu for scripts.
+MangoWC + Quickshell, Rose Pine dark/Dawn. `SUPER+SHIFT+t` or the bar's moon/sun switches light and dark. Yazi is the file manager and file picker. `qs-dmenu` is a dmenu for scripts.

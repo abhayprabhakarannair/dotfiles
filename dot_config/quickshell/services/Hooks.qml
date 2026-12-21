@@ -8,7 +8,7 @@ Singleton {
         const command = Config.hooks[name];
         if (!command)
             return;
-        const environment = { OMDE_EVENT: name };
+        const environment = { QS_EVENT: name };
         for (const key in env ?? {})
             environment[key] = String(env[key]);
         Quickshell.execDetached({ command: ["sh", "-c", command], environment: environment });

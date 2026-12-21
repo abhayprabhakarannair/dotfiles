@@ -68,7 +68,7 @@ Singleton {
                 const spec = root.kinds[root.current];
                 Notifs.post(spec.done, Format.truncate(Format.oneLine(output), 200), false);
                 if (spec.saves)
-                    Hooks.run("screenshot", { OMDE_FILE: root.file });
+                    Hooks.run("screenshot", { QS_FILE: root.file });
             }
         }
     }

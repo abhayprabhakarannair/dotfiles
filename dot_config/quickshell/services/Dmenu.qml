@@ -3,14 +3,14 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import OMDE.Search
+import Shell.Search
 import qs
 
 Singleton {
     id: root
 
     property string prompt: ""
-    // Fifo `omde dmenu` waits on: the picked line, or closed empty when cancelled.
+    // Fifo `qs-dmenu` waits on: the picked line, or closed empty when cancelled.
     property string out: ""
     property int revision: 0
 

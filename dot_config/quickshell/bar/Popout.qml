@@ -181,7 +181,7 @@ Item {
         exclusiveZone: -1
         color: "transparent"
         focusable: true
-        WlrLayershell.namespace: "omde-shield"
+        WlrLayershell.namespace: "shell-shield"
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
 
         mask: Region {

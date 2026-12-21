@@ -43,7 +43,7 @@ Singleton {
                 if (line !== "started")
                     return;
                 root.started = Date.now();
-                Hooks.run("recordingStarted", { OMDE_FILE: root.file });
+                Hooks.run("recordingStarted", { QS_FILE: root.file });
             }
         }
         stderr: StdioCollector {
@@ -56,7 +56,7 @@ Singleton {
                 return;
             if (code === 0) {
                 Notifs.post("Recording saved", root.file, false);
-                Hooks.run("recordingStopped", { OMDE_FILE: root.file });
+                Hooks.run("recordingStopped", { QS_FILE: root.file });
             } else {
                 console.warn("record: wf-recorder exited with", code, errors.text);
                 Notifs.post("Recording failed", errors.text.trim().split("\n").pop() ?? "", true);

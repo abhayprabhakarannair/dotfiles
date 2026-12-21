@@ -4,7 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Services.Pam
 import Quickshell.Wayland
-import OMDE.Logind
+import Shell.Logind
 import qs
 
 Singleton {

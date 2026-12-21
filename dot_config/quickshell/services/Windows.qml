@@ -3,7 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
-import OMDE.Search
+import Shell.Search
 import qs
 
 Singleton {

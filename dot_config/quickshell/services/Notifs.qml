@@ -27,7 +27,7 @@ Singleton {
     }
 
     function post(summary: string, body: string, critical: bool): void {
-        Quickshell.execDetached(["notify-send", "--app-name=omde",
+        Quickshell.execDetached(["notify-send", "--app-name=shell",
             "--urgency=" + (critical ? "critical" : "normal"), summary, body]);
     }
 

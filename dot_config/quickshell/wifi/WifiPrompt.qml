@@ -12,7 +12,7 @@ PromptWindow {
     readonly property Nm.WifiNetwork network: Network.asking
     property string failure: ""
 
-    namespace: "omde-wifi"
+    namespace: "shell-wifi"
     shown: network !== null
     onDismissed: Network.asking = null
     onShownChanged: {

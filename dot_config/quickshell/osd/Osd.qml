@@ -32,7 +32,7 @@ PanelWindow {
     focusable: false
     color: "transparent"
     visible: box.present
-    WlrLayershell.namespace: "omde-osd"
+    WlrLayershell.namespace: "shell-osd"
     WlrLayershell.layer: WlrLayer.Overlay
 
     Timer {

@@ -141,7 +141,7 @@ PromptWindow {
         selected = (selected + delta + results.length) % results.length;
     }
 
-    namespace: "omde-launcher"
+    namespace: "shell-launcher"
     belowBar: true
     onDismissed: hide()
     onVisibleChanged: {

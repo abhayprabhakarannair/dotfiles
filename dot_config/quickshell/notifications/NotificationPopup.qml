@@ -46,7 +46,7 @@ PanelWindow {
     exclusiveZone: -1
     focusable: false
     color: "transparent"
-    WlrLayershell.namespace: "omde-notification"
+    WlrLayershell.namespace: "shell-notification"
     WlrLayershell.layer: WlrLayer.Overlay
 
     Column {

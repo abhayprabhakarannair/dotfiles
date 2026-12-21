@@ -35,10 +35,10 @@ Singleton {
     onLevelChanged: {
         if (level === Battery.Warning) {
             Notifs.post("Battery low", percent + "% left", false);
-            Hooks.run("batteryLow", { OMDE_BATTERY: percent });
+            Hooks.run("batteryLow", { QS_BATTERY: percent });
         } else if (level === Battery.Critical) {
             Notifs.post("Battery critical", percent + "% left: plug in, or the laptop powers off soon", true);
-            Hooks.run("batteryCritical", { OMDE_BATTERY: percent });
+            Hooks.run("batteryCritical", { QS_BATTERY: percent });
         }
     }
 
@@ -52,7 +52,7 @@ Singleton {
         target: UPower
         function onOnBatteryChanged(): void {
             if (root.settled)
-                Hooks.run(UPower.onBattery ? "powerUnplugged" : "powerPlugged", { OMDE_BATTERY: root.percent });
+                Hooks.run(UPower.onBattery ? "powerUnplugged" : "powerPlugged", { QS_BATTERY: root.percent });
         }
     }
 }

@@ -11,7 +11,7 @@ PromptWindow {
     readonly property AuthFlow flow: agent.flow
     property string failure: ""
 
-    namespace: "omde-polkit"
+    namespace: "shell-polkit"
     shown: flow !== null && !flow.isCompleted
     onDismissed: flow?.cancelAuthenticationRequest()
     onShownChanged: {

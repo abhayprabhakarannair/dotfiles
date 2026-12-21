@@ -14,7 +14,7 @@ PanelWindow {
     focusable: false
     color: Theme.background
     WlrLayershell.layer: WlrLayer.Background
-    WlrLayershell.namespace: "omde-wallpaper"
+    WlrLayershell.namespace: "shell-wallpaper"
 
     WallpaperImage {}
 }

@@ -77,7 +77,7 @@ PanelWindow {
     exclusiveZone: visible ? Theme.barHeight : 0
     focusable: false
     color: "transparent"
-    WlrLayershell.namespace: "omde"
+    WlrLayershell.namespace: "shell"
 
     mask: Region {
         Region {
