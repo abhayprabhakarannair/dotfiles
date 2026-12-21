@@ -6,3 +6,13 @@ User config for my devices, managed with [chezmoi](https://chezmoi.io). System-l
 chezmoi init --apply abhayprabhakarannair/dotfiles
 mise install
 ```
+
+## dev distrobox
+
+```bash
+distrobox assemble create --file ~/.config/distrobox/distrobox.ini
+distrobox enter dev
+rustup default stable && rustup component add rust-analyzer
+```
+
+`dev` enters the box, `dev-add <pkg>` adds packages (not `apt`), `dev-rebuild` recreates it.
