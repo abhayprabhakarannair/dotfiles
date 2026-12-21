@@ -1,1 +1,59 @@
 "$schema" = "https://starship.rs/config-schema.json"
+
+format = """
+$directory($git_branch$git_state$git_status)
+$time $hostname $username $container$jobs$cmd_duration$character"""
+
+[directory]
+style = "bold cyan"
+format = "[\uf07c $path]($style)[$read_only]($read_only_style) "
+read_only = " \U000f033e"
+truncate_to_repo = false
+truncation_length = 1
+fish_style_pwd_dir_length = 1
+
+[git_branch]
+symbol = "\ue725 "
+format = "[\\[[$symbol$branch$tag](bold green)\\]](bold white)"
+
+[git_status]
+format = '( [\[$conflicted$deleted$renamed$modified$staged$untracked$stashed$ahead_behind\]]($style))'
+conflicted = "\uf071"
+deleted = "\uf1f8"
+renamed = "\uf101"
+modified = "\uf040"
+staged = "\uf067"
+untracked = "\uf128"
+stashed = "\uf187"
+ahead = "\uf062${count}"
+behind = "\uf063${count}"
+diverged = "\uf062${ahead_count}\uf063${behind_count}"
+
+[hostname]
+ssh_only = false
+ssh_symbol = "\ueb01 "
+format = "[\uf109 $ssh_symbol$hostname]($style)"
+style = "bold white"
+
+[username]
+show_always = true
+style_user = "bold white"
+format = "[\uf007 $user]($style)"
+
+[time]
+disabled = false
+format = "[\uf017 $time]($style)"
+time_format = "%H:%M"
+
+[container]
+symbol = "\uf4b7"
+
+[jobs]
+symbol = "\uf013 "
+
+[cmd_duration]
+format = "[\uf254 $duration]($style) "
+
+[character]
+success_symbol = "[»](bold green)"
+error_symbol = "[»](bold red)"
