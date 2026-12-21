@@ -1,0 +1,16 @@
+[user]
+	name = abhayprabhakarannair
+	email = 153432690+abhayprabhakarannair@users.noreply.github.com
+	signingkey = {{ .chezmoi.homeDir }}/.ssh/github.pub
+[core]
+	hooksPath = .githooks
+[gpg]
+	format = ssh
+[gpg "ssh"]
+	allowedSignersFile = {{ .chezmoi.homeDir }}/.config/git/allowed_signers
+[commit]
+	gpgsign = true
+[tag]
+	gpgsign = true
+[init]
+	defaultBranch = main
