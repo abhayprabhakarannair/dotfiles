@@ -1,0 +1,6 @@
+[tools]
+gh = "latest"
+gitleaks = "latest"
+neovim = "latest"
+sops = "latest"
+starship = "latest"
