@@ -11,7 +11,8 @@ truncation_length = 1
 fish_style_pwd_dir_length = 1
 
 [git_branch]
-format = "[\\[[$branch$tag](bold green)\\]](bold white)"
+symbol = "\ue725 "
+format = "[\\[[$symbol$branch$tag](bold green)\\]](bold white)"
 
 [git_status]
 format = '( [\[$conflicted$deleted$renamed$modified$staged$untracked$ahead_behind\]]($style))'
