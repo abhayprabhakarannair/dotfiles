@@ -15,4 +15,4 @@ distrobox enter dev
 rustup default stable && rustup component add rust-analyzer
 ```
 
-Add packages to `distrobox.ini`, not with `apt`, then rebuild with `--replace`.
+`dev` enters the box, `dev-add <pkg>` adds packages (not `apt`), `dev-rebuild` recreates it.
