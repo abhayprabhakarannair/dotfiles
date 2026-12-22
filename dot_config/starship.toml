@@ -1,12 +1,10 @@
 "$schema" = "https://starship.rs/config-schema.json"
 
-format = """
-$directory($git_branch$git_state$git_status)
-$time $hostname $username $container$jobs$cmd_duration$character"""
+format = "$username$hostname$directory$git_branch$git_state$git_status$container$jobs$cmd_duration$character"
 
 [directory]
-style = "bold cyan"
-format = "[\uf07c $path]($style)[$read_only]($read_only_style) "
+style = "bold white"
+format = "[$path]($style)[$read_only]($read_only_style) "
 read_only = " \U000f033e"
 truncate_to_repo = false
 truncation_length = 1
@@ -14,10 +12,12 @@ fish_style_pwd_dir_length = 1
 
 [git_branch]
 symbol = "\ue725 "
-format = "[\\[[$symbol$branch$tag](bold green)\\]](bold white)"
+style = "bright-black"
+format = "[$symbol$branch$tag]($style) "
 
 [git_status]
-format = '( [\[$conflicted$deleted$renamed$modified$staged$untracked$stashed$ahead_behind\]]($style))'
+style = "bright-black"
+format = '([$conflicted$deleted$renamed$modified$staged$untracked$stashed$ahead_behind]($style) )'
 conflicted = "\uf071"
 deleted = "\uf1f8"
 renamed = "\uf101"
@@ -30,31 +30,29 @@ behind = "\uf063${count}"
 diverged = "\uf062${ahead_count}\uf063${behind_count}"
 
 [hostname]
-ssh_only = false
+ssh_only = true
 ssh_symbol = "\ueb01 "
-format = "[\uf109 $ssh_symbol$hostname]($style)"
+format = "[\uf109 $ssh_symbol$hostname]($style) "
 style = "bold white"
 
 [username]
-show_always = true
+show_always = false
 style_user = "bold white"
-format = "[\uf007 $user]($style)"
-
-[time]
-disabled = false
-format = "[\uf017 $time]($style)"
-time_format = "%H:%M"
+format = "[\uf007 $user]($style) "
 
 [container]
 symbol = "\uf4b7"
-style = "bold white"
+style = "bright-black"
+format = "[$symbol $name]($style) "
 
 [jobs]
 symbol = "\uf013 "
+style = "bright-black"
 
 [cmd_duration]
+style = "bright-black"
 format = "[\uf254 $duration]($style) "
 
 [character]
-success_symbol = "[»](bold green)"
+success_symbol = "[»](bright-black)"
 error_symbol = "[»](bold red)"

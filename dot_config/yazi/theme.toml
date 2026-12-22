@@ -44,3 +44,10 @@ active = { fg = "white", bold = true }
 
 [input]
 border = { fg = "darkgray" }
+
+[icon]
+dirs = []
+prepend_conds = [
+	{ if = "dir & hovered", text = "\ue5fe", fg = "white" },
+	{ if = "dir", text = "\ue5ff", fg = "blue" },
+]
