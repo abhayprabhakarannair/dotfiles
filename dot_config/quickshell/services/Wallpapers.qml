@@ -8,7 +8,8 @@ import qs
 Singleton {
     id: root
 
-    readonly property bool rotating: Config.wallpaper.dir !== ""
+    readonly property string directory: Config.wallpaper.dir
+    readonly property bool rotating: directory !== ""
     readonly property string current: state.selection || (rotating ? state.path : "") || Config.wallpaper.file
     readonly property string currentUrl: imageUrl(current)
     readonly property string choiceFile: Quickshell.env("XDG_RUNTIME_DIR") + "/qs-wallpaper-choice"
@@ -20,7 +21,7 @@ Singleton {
     function choose(): void {
         const home = Quickshell.env("HOME");
         Quickshell.execDetached([home + "/.local/bin/qs-wallpaper-picker",
-            Config.wallpaper.dir || home + "/Pictures"]);
+            directory || home + "/Pictures"]);
     }
 
     function next(): void {
@@ -51,14 +52,14 @@ Singleton {
         if (!rotating || lister.running)
             return;
         lister.keep = keep;
-        lister.directory = Config.wallpaper.dir;
+        lister.directory = directory;
         lister.selection = state.selection;
         lister.exec(["find", "-L", lister.directory, "-maxdepth", "1", "-type", "f", "-print0"]);
     }
 
     function pick(images: var): void {
         if (images.length === 0) {
-            console.warn("wallpaper: no images in", Config.wallpaper.dir);
+            console.warn("wallpaper: no images in", directory);
             return;
         }
         if (lister.keep && images.includes(state.path))
@@ -74,7 +75,7 @@ Singleton {
             scan(true);
     }
 
-    onRotatingChanged: if (rotating) start()
+    onDirectoryChanged: start()
 
     Timer {
         interval: Config.wallpaper.interval * 1000
@@ -88,22 +89,47 @@ Singleton {
         property bool keep: false
         property string directory: ""
         property string selection: ""
-        stdout: StdioCollector {
-            onStreamFinished: {
-                if (lister.directory !== Config.wallpaper.dir || lister.selection !== state.selection)
-                    return;
-                const images = text.split("\0").filter(path => /\.(png|jpe?g|webp|svg|bmp|gif)$/i.test(path)).sort();
+        stdout: StdioCollector { id: paths }
+        onExited: code => {
+            if (lister.directory !== root.directory) {
+                root.start();
+            } else if (code === 0 && lister.selection === state.selection) {
+                const images = paths.text.split("\0").filter(path => /\.(png|jpe?g|webp|svg|bmp|gif)$/i.test(path)).sort();
                 root.pick(images);
             }
         }
     }
 
     FileView {
+        id: mailbox
         path: root.choiceFile
         printErrors: false
         watchChanges: true
-        onFileChanged: reload()
+
+        property bool reading: true // FileView preloads the first read.
+        property bool changed: false
+
+        function readPending(): void {
+            if (!reading && changed) {
+                changed = false;
+                reading = true;
+                reload();
+            }
+        }
+
+        function readFinished(): void {
+            reading = false;
+            // FileView clears its in-flight operation after emitting the completion signal.
+            Qt.callLater(mailbox.readPending);
+        }
+
+        onFileChanged: {
+            changed = true;
+            readPending();
+        }
+        onLoadFailed: readFinished()
         onLoaded: {
+            readFinished();
             const choice = text();
             const end = choice.indexOf("\n");
             const request = choice.slice(0, end);

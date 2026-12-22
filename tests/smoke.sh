@@ -52,7 +52,10 @@ touch /tmp/wallpaper-picker-started
 while [ -e /tmp/hold-wallpaper-picker ]; do sleep 0.1; done
 if [ -f /tmp/wallpaper-choice ]; then cat /tmp/wallpaper-choice > "$2"; fi'
 stub hyprpicker "printf \"#9c9c9a\" | wl-copy; echo \"#9c9c9a\""
-stub wf-recorder "echo \"\$*\" > /tmp/recorder.args; exec python3 -c \"import signal; signal.signal(2, lambda *_: exit()); signal.pause()\""
+stub wf-recorder 'printf "%s\n" "$*" > /tmp/recorder.args
+for file do :; done
+printf "recorded\n" > "$file"
+exec python3 -c "import signal; signal.signal(2, lambda *_: exit()); signal.pause()"'
 echo "0,0 400x40" > /tmp/region
 stub systemctl "echo \"\$*\" >> /tmp/systemctl.args"
 REAL_NOTIFY_SEND=$(command -v notify-send)
@@ -224,6 +227,27 @@ check "annotate and screen save separate files" sh -c '
 ipc screenshot take pick
 check "colour copied" clip "#9c9c9a"
 
+python3 - "$shell/config.json" <<'PY'
+import json
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+config = json.loads(path.read_text())
+config["screenshot"] = {"dir": " Screenshots"}
+config["hooks"] = {"screenshot": 'printf "%s" "$QS_FILE" > /tmp/screenshot-hook'}
+path.write_text(json.dumps(config))
+PY
+ipc shell reloadConfig
+hook_path_exists() {
+  local path
+  path=$(cat /tmp/screenshot-hook) || return
+  case $path in ' Screenshots/'*) test -s "$path";; *) return 1;; esac
+}
+# A reload is asynchronous, so retry the capture until the new hook and path are active.
+capture_with_new_config() { hook_path_exists || { ipc screenshot take screen >/dev/null; return 1; }; }
+check "screenshot hook receives the exact saved path" capture_with_new_config
+
 echo "870,400 410x320" > /tmp/region
 notify-send "Reading" "seventeen green bottles"
 sleep 1
@@ -242,6 +266,11 @@ ipc screenshot record screen
 check "recording reports an unwritable output path" state "s['notifications']['popups'].count('Recording failed') == 2"
 check "recorder never runs when output setup fails" test ! -e /tmp/recorder.args
 rm "$HOME/Videos/Recordings"
+mkdir "$HOME/Videos/Recordings"
+# Seed all old-style names around the capture time, as if the clock repeated.
+for offset in $(seq 0 30); do
+  printf 'previous\n' > "$HOME/Videos/Recordings/$(date -d "+$offset seconds" +%Y-%m-%d_%H-%M-%S).mp4"
+done
 
 echo cancel >/tmp/slurp-mode
 ipc screenshot record region
@@ -261,6 +290,10 @@ check "selected region starts recording" state "s['recording']"
 check "recorder receives selected geometry" grep -F -- "-g 870,400 410x320" /tmp/recorder.args
 ipc screenshot stopRecording
 check "region recording stops" state "not s['recording']"
+check "colliding timestamp names preserve earlier recordings" sh -c '
+    cd "$HOME/Videos/Recordings" || exit
+    [ "$(grep -lFx previous -- *-??.mp4 | wc -l)" -eq 31 ] &&
+    [ "$(grep -lFx recorded -- *.??????.mp4 | wc -l)" -eq 2 ]'
 
 ipc bar toggle
 check "bar hides" state "not s['bar']['visible']"
@@ -443,6 +476,30 @@ echo '// Reload after returning to wallpaper rotation.' >> "$shell/shell.qml"
 if dmenu_disconnected; then ok "shell reloaded after resuming rotation"; else fail "shell reloaded after resuming rotation"; fi
 sleep 1 # Give any replayed choice time to finish image validation.
 check "handled choice is not replayed on reload" state "s['wallpaper'] == '/tmp/wallpaper-rotation/rotation.png'"
+
+mkdir /tmp/wallpaper-replacement
+cp /tmp/wallpaper-rotation/rotation.png /tmp/wallpaper-replacement/new.png
+python3 - "$shell/config.json" <<'PY'
+import json
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+config = json.loads(path.read_text())
+config["wallpaper"] = {"dir": "/tmp/wallpaper-replacement", "interval": 0}
+path.write_text(json.dumps(config))
+PY
+ipc shell reloadConfig
+check "switching folders rescans with timer disabled" state "s['wallpaper'] == '/tmp/wallpaper-replacement/new.png'"
+
+# Replace the mailbox repeatedly without waiting for prior reads to finish.
+for i in $(seq 20); do
+  printf 'burst-%s\n%s' "$i" "$prefix" > "$XDG_RUNTIME_DIR/choice.new"
+  mv -fT "$XDG_RUNTIME_DIR/choice.new" "$XDG_RUNTIME_DIR/qs-wallpaper-choice"
+done
+printf 'burst-final\n%s' "$picked" > "$XDG_RUNTIME_DIR/choice.new"
+mv -fT "$XDG_RUNTIME_DIR/choice.new" "$XDG_RUNTIME_DIR/qs-wallpaper-choice"
+check "latest wallpaper request survives overlapping updates" saved_wallpaper "$picked"
 
 echo "smoke: $fails failed"
 
