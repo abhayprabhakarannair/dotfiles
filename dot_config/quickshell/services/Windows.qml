@@ -3,12 +3,14 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
-import Shell.Search
 import qs
+import "../lib/search.mjs" as Search
 import "../lib/format.mjs" as Format
 
 Singleton {
     id: root
+
+    readonly property var index: new Search.Index()
 
     property int revision: 0
 
@@ -19,12 +21,8 @@ Singleton {
     }
     readonly property var signature: ordered.map(t => t.title + "\u0000" + t.appId)
 
-    SearchIndex {
-        id: searchIndex
-    }
-
     function rebuild(): void {
-        searchIndex.clear();
+        index.clear();
         const active = ToplevelManager.activeToplevel;
         for (const toplevel of root.ordered) {
             if (toplevel === active)
@@ -36,7 +34,7 @@ Singleton {
                 detail: app?.name ?? toplevel.appId,
                 toplevel: toplevel
             };
-            searchIndex.add(row, row.name, [row.detail, toplevel.appId].filter(Boolean), "");
+            index.add(row, row.name, [row.detail, toplevel.appId].filter(Boolean), "");
         }
         root.revision++;
     }
@@ -46,7 +44,7 @@ Singleton {
 
     function search(query: string, limit: int): var {
         root.revision;
-        return searchIndex.rank(query, limit, {});
+        return index.search(query, limit, {});
     }
 
     function focus(row: var): void {

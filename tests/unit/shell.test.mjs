@@ -184,3 +184,69 @@ test("text is readable on every background", () => {
                 assert.ok(contrast(colours[text], colours[back]) >= 4.5, `${mode} ${text} on ${back}`);
     }
 });
+
+const search = await lib("search");
+const names = (list, query, limit = 5, boosts = {}) => {
+    const index = new search.Index();
+    for (const entry of list) {
+        const [name, ...words] = [entry].flat();
+        index.add(name, name, words, name);
+    }
+    return index.search(query, limit, boosts);
+};
+
+test("search: an empty query keeps the order, boosted entries first", () => {
+    assert.deepEqual(names(["C", "A", "B"], ""), ["C", "A", "B"]);
+    assert.deepEqual(names(["C", "A", "B"], "  ", 2, { B: 5 }), ["B", "C"]);
+    assert.deepEqual(names(["C", "A", "B"], "", 3, { A: 5, B: 5, missing: 9 }), ["A", "B", "C"]);
+    assert.deepEqual(names(["A"], "a", 0), []);
+    assert.deepEqual(names(["A"], "a", -1), []);
+});
+
+test("search: better matches come first", () => {
+    assert.deepEqual(names(["profile", "Text fi", "Firefox", "fi"], "fi"), ["fi", "Firefox", "Text fi", "profile"]);
+    assert.deepEqual(names(["melting face", "smiling face"], "smiling face"), ["smiling face"]);
+    assert.deepEqual(names([["Firefox", "Browser"], "Browser"], "browser"), ["Browser", "Firefox"]);
+    assert.equal(names(["Firefox", "FastFetch"], "ff")[0], "FastFetch");
+    assert.equal(names(["Vivaldi Stacks", "Visual Studio Code"], "vsc")[0], "Visual Studio Code");
+    assert.deepEqual(names(["Firefox", "Files"], "fi", 2, { Files: 40 }), ["Files", "Firefox"]);
+});
+
+test("search: every term has to match, in any order", () => {
+    assert.deepEqual(names(["Firefox", "Firefox Browser"], "br fi"), ["Firefox Browser"]);
+    assert.deepEqual(names([["Firefox", "Browser"]], "fire brow"), ["Firefox"]);
+    assert.deepEqual(names(["Firefox"], "ffx"), ["Firefox"]);
+    assert.deepEqual(names(["Firefox"], "fire zzz"), []);
+});
+
+test("search: operators", () => {
+    assert.deepEqual(names(["Fish", "Sci-Fi"], "^FI"), ["Fish"]);
+    assert.deepEqual(names(["Firefox", "fxo"], "'fox"), ["Firefox"]);
+});
+
+test("search: accents", () => {
+    assert.deepEqual(names(["Äpfel"], "äpfel"), ["Äpfel"]);
+    assert.deepEqual(names(["Äpfel"], "apfel"), ["Äpfel"]);
+});
+
+test("search: forgives one typo when nothing matches well", () => {
+    for (const typed of ["fierfox", "firefix", "firrefox", "xirefox", "ifrefox", "firefxo"])
+        assert.deepEqual(names(["Files", "Mozilla Firefox"], typed), ["Mozilla Firefox"], typed);
+    assert.deepEqual(names(["Firefox"], "xqzv"), []);
+    assert.deepEqual(names(["Firefox"], "fxi"), []);
+});
+
+test("search: typing letter by letter finds the same as typing at once", () => {
+    const list = ["Firefox", "Files", "FastFetch", "fooBar bazQux", "Visual Studio Code", "Äpfel", "'quoted'", "^caret"];
+    const index = new search.Index();
+    list.forEach(name => index.add(name, name, [], name));
+    for (const query of ["firefox", "fi le", "bazq", "vis cod", "'fox", "^fi", "apfel", "fierfox", "'", "^"]) {
+        for (let i = 1; i <= query.length; i++)
+            index.search(query.slice(0, i), 3, {});
+        assert.deepEqual(index.search(query, 3, {}), names(list, query, 3), query);
+    }
+    index.add("Firewall", "Firewall", [], "");
+    assert.ok(index.search("fire", 5, {}).includes("Firewall"));
+    index.clear();
+    assert.deepEqual(index.search("fire", 5, {}), []);
+});

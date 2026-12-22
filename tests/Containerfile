@@ -1,23 +1,10 @@
-FROM registry.fedoraproject.org/fedora:45 AS base
+FROM registry.fedoraproject.org/fedora:45
 RUN dnf -y install --setopt=install_weak_deps=False dnf5-plugins \
  && dnf -y copr enable errornointernet/quickshell \
  && dnf -y install --setopt=install_weak_deps=False quickshell-git \
  && dnf clean all
-
-FROM base AS plugins
-ARG OS_REF=d73b6feff5697e8b78af5932c7381580e3f68f9b
 RUN dnf -y install --setopt=install_weak_deps=False \
-    cmake ninja-build gcc-c++ cargo rust qt6-qtbase-devel qt6-qtdeclarative-devel
-RUN mkdir /src && curl -fsSL "https://github.com/abhayprabhakarannair/os/archive/${OS_REF}.tar.gz" | tar xz -C /src --strip-components=1
-RUN for m in logind search; do \
-      cmake -S "/src/files/qml-plugins/$m" -B "/build/$m" -G Ninja -DCMAKE_BUILD_TYPE=Release \
-        -DCMAKE_INSTALL_PREFIX=/usr -DQML_INSTALL_DIR=/usr/lib64/qt6/qml \
-      && cmake --build "/build/$m" && DESTDIR=/out cmake --install "/build/$m" || exit 1; \
-    done
-
-FROM base
-RUN dnf -y install --setopt=install_weak_deps=False \
-    mango sway dbus-daemon wtype python3 procps-ng nodejs qt6-qtdeclarative-devel \
+    mango sway dbus-daemon systemd wtype python3 python3-gobject-base procps-ng nodejs qt6-qtdeclarative-devel \
     chezmoi grim slurp wl-clipboard cliphist libnotify qalculate unicode-emoji brightnessctl \
     tesseract tesseract-langpack-eng glib2 gsettings-desktop-schemas dconf \
     google-noto-color-emoji-fonts diffutils file xz fontconfig \
@@ -27,4 +14,3 @@ RUN setcap -r /usr/bin/sway || true
 RUN mkdir -p /usr/share/fonts/nerd && for f in NerdFontsSymbolsOnly IBMPlexMono; do \
       curl -fsSL "https://github.com/ryanoasis/nerd-fonts/releases/latest/download/$f.tar.xz" | tar xJ -C /usr/share/fonts/nerd || exit 1; \
     done && fc-cache
-COPY --from=plugins /out/usr/lib64/qt6/qml/Shell /usr/lib64/qt6/qml/Shell

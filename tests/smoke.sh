@@ -41,7 +41,15 @@ stub satty "cat > /tmp/satty.png; echo \"\$*\" > /tmp/satty.args"
 stub hyprpicker "printf \"#9c9c9a\" | wl-copy; echo \"#9c9c9a\""
 stub wf-recorder "echo \"\$*\" > /tmp/recorder.args; exec python3 -c \"import signal; signal.signal(2, lambda *_: exit()); signal.pause()\""
 echo "0,0 400x40" > /tmp/region
+stub systemctl "echo \"\$*\" >> /tmp/systemctl.args"
 PATH=/tmp/stub:$PATH
+
+export DBUS_SYSTEM_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS
+python3 /src/tests/fake-logind.py /tmp/logind.log &
+logind() { busctl --system call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager "$@"; }
+holds_sleep() { [ "$(grep -E "^(inhibit|released)" /tmp/logind.log | tail -1)" = "$1" ] || { cat /tmp/logind.log; false; }; }
+hint() { [ "$(grep "^hint" /tmp/logind.log | tail -1)" = "hint $1" ] || { cat /tmp/logind.log; false; }; }
+check "logind stand-in" busctl --system status org.freedesktop.login1
 
 qs -p "$shell" > /tmp/shell.log 2>&1 &
 wtype -s 600000 & # keeps the seat's keyboard alive between the short wtype calls
@@ -147,6 +155,36 @@ type_in "letmein"
 enter
 check "password unlocks" state "not s['session']['locked'] and not s['session']['secure']"
 
+check "sleep waits for the lock screen" holds_sleep "inhibit sleep delay"
+check "unlocked hint" hint False
+logind TestSleep b true
+check "locks before sleep" state "s['session']['secure']"
+check "lets go of sleep once locked" holds_sleep released
+check "locked hint" hint True
+logind TestSleep b false
+type_in "letmein"
+enter
+check "unlocks after sleep" state "not s['session']['locked']"
+check "holds sleep again" holds_sleep "inhibit sleep delay"
+logind TestSession ss /org/freedesktop/login1/session/_39 Lock
+sleep 1
+check "ignores other sessions" state "not s['session']['locked']"
+logind TestSession ss /org/freedesktop/login1/session/_31 Lock
+check "loginctl locks" state "s['session']['secure']"
+logind TestSession ss /org/freedesktop/login1/session/_31 Unlock
+check "loginctl unlocks" state "not s['session']['locked']"
+pkill -x gdbus
+sleep 2
+logind TestSleep b true
+check "locks after the monitor restarts" state "s['session']['secure']"
+type_in "letmein"
+enter
+check "unlocks again" state "not s['session']['locked']"
+ipc launcher toggle
+type_in "suspend"
+enter
+check "suspends" grep -qx suspend /tmp/systemctl.args
+
 # A script stands in for the reader: it answers once /tmp/finger exists.
 stub fprintd-list "echo \" - #0: right-index-finger\""
 printf '#!/bin/sh\necho "Place your finger on the reader"\nuntil [ -e /tmp/finger ]; do sleep 0.2; done\n' > /tmp/reader
@@ -171,7 +209,7 @@ enter
 check "password unlocks without a reader" state "not s['session']['locked']"
 
 # Expected without hardware, a login session or saved state.
-quiet='quickshell\.(network|bluetooth|service\.(upower|powerprofiles|pipewire|polkit|sni|mpris))|File does not exist|qt\.qpa\.wayland\.textinput|qt\.qpa\.wayland.*wl_keyboard\.leave|host portal'
+quiet='org\.(bluez|freedesktop\.UPower)|quickshell\.(network|bluetooth|service\.(upower|powerprofiles|pipewire|polkit|sni|mpris))|File does not exist|qt\.qpa\.wayland\.textinput|qt\.qpa\.wayland.*wl_keyboard\.leave|host portal'
 sed 's/\x1b\[[0-9;]*m//g' /tmp/shell.log | grep -E 'WARN|ERROR' | grep -vE "$quiet" > /tmp/unexpected
 if [ -s /tmp/unexpected ]; then fail "clean shell log" "$(sort -u /tmp/unexpected | head -8)"; else ok "clean shell log"; fi
 
