@@ -35,7 +35,18 @@ Singleton {
     function powerOff(): void { Logind.powerOff(); }
     function logout(): void { Mango.quit(); }
 
-    onLockedChanged: Hooks.run(locked ? "lock" : "unlock", {})
+    onLockedChanged: {
+        if (locked)
+            Fingerprint.start();
+        else
+            Fingerprint.stop();
+        Hooks.run(locked ? "lock" : "unlock", {});
+    }
+
+    Connections {
+        target: Fingerprint
+        function onRecognized(): void { root.locked = false; }
+    }
 
     // Hold sleep until every screen is locked, so resume never shows the desktop.
     Binding {
@@ -58,6 +69,8 @@ Singleton {
         function onPrepareForSleep(start: bool): void {
             if (start)
                 root.lock();
+            else
+                Fingerprint.resume();
             Hooks.run(start ? "sleep" : "resume", {});
         }
         function onLockRequested(): void { root.lock(); }

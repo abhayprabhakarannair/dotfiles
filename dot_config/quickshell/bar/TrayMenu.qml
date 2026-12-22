@@ -13,6 +13,7 @@ Menu {
     property list<QtObject> submenus: []
 
     signal done()
+    signal closed()
 
     QsMenuOpener {
         id: opener
@@ -23,7 +24,7 @@ Menu {
         if (submenus.length > 0)
             submenus = submenus.slice(0, -1);
         else
-            Popouts.close();
+            closed();
     }
 
     MenuRow {

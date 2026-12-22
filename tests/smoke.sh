@@ -38,7 +38,7 @@ mkdir -p /tmp/stub
 stub() { printf "#!/bin/sh\n%s\n" "$2" > "/tmp/stub/$1"; chmod +x "/tmp/stub/$1"; }
 stub slurp "cat /tmp/region"
 stub satty "cat > /tmp/satty.png; echo \"\$*\" > /tmp/satty.args"
-stub hyprpicker "printf \"#c4a7e7\" | wl-copy; echo \"#c4a7e7\""
+stub hyprpicker "printf \"#9c9c9a\" | wl-copy; echo \"#9c9c9a\""
 stub wf-recorder "echo \"\$*\" > /tmp/recorder.args; exec python3 -c \"import signal; signal.signal(2, lambda *_: exit()); signal.pause()\""
 echo "0,0 400x40" > /tmp/region
 PATH=/tmp/stub:$PATH
@@ -59,6 +59,12 @@ check "mango state" state "s['mango']['tagCount'] == 9 and s['mango']['focused']
 check "mango layouts" state "'scroller' in s['mango']['layouts']"
 check "bar content fits" state "s['bar']['contentFits']"
 shot bar-dark
+ipc bar controls
+check "controls open" state "s['bar']['popout']['open']"
+sleep 1
+shot controls-dark
+ipc bar controls
+check "controls close" state "not s['bar']['popout']['open']"
 
 ipc shell toggleTheme
 check "light mode" setting color-scheme prefer-light
@@ -73,6 +79,8 @@ check "dark mango colours" cmp "$HOME/.local/state/mango/theme.conf" "$HOME/.con
 
 notify-send "hello" "from the test"
 check "notification popup" state "s['notifications']['popups'] == ['hello']"
+notify-send -u critical "Battery critical" "8% left"
+check "critical notification" state "'Battery critical' in s['notifications']['popups']"
 shot notification
 
 ipc launcher calc
@@ -109,7 +117,7 @@ check "region screenshot" sh -c 'file "$HOME"/Pictures/Screenshots/*.png | grep 
 ipc screenshot take annotate
 check "annotate opens the editor" sh -c "file /tmp/satty.png | grep '400 x 40' && grep -- --output-filename /tmp/satty.args"
 ipc screenshot take pick
-check "colour copied" clip "#c4a7e7"
+check "colour copied" clip "#9c9c9a"
 
 echo "870,400 410x320" > /tmp/region
 notify-send "Reading" "seventeen green bottles"
@@ -133,13 +141,37 @@ check "locks" state "s['session']['locked'] and s['session']['secure']"
 type_in "nope"
 enter
 check "wrong password refused" state "s['session']['locked'] and s['session']['failure'] == 'wrong password'"
+check "no fingerprint without a reader" state "not s['fingerprint']['enrolled']"
 shot lock
 type_in "letmein"
 enter
 check "password unlocks" state "not s['session']['locked'] and not s['session']['secure']"
 
+# A script stands in for the reader: it answers once /tmp/finger exists.
+stub fprintd-list "echo \" - #0: right-index-finger\""
+printf '#!/bin/sh\necho "Place your finger on the reader"\nuntil [ -e /tmp/finger ]; do sleep 0.2; done\n' > /tmp/reader
+chmod +x /tmp/reader
+echo "auth required pam_exec.so quiet stdout /tmp/reader" > "$shell/pam/fingerprint"
+ipc session lock
+check "fingerprint offered" state "s['session']['secure'] and s['fingerprint']['enrolled']"
+shot lock-fingerprint
+type_in "letmein"
+enter
+check "password unlocks beside the reader" state "not s['session']['locked']"
+ipc session lock
+check "locks again" state "s['session']['secure'] and s['fingerprint']['enrolled']"
+touch /tmp/finger
+check "finger unlocks" state "not s['session']['locked'] and not s['session']['secure']"
+
+echo "auth required pam_deny.so" > "$shell/pam/fingerprint"
+ipc session lock
+check "broken reader leaves the password" state "s['session']['secure'] and not s['fingerprint']['enrolled']"
+type_in "letmein"
+enter
+check "password unlocks without a reader" state "not s['session']['locked']"
+
 # Expected without hardware, a login session or saved state.
-quiet='quickshell\.(network|bluetooth|service\.(upower|powerprofiles|pipewire|polkit|sni|mpris))|File does not exist|qt\.qpa\.wayland.*wl_keyboard\.leave|host portal'
+quiet='quickshell\.(network|bluetooth|service\.(upower|powerprofiles|pipewire|polkit|sni|mpris))|File does not exist|qt\.qpa\.wayland\.textinput|qt\.qpa\.wayland.*wl_keyboard\.leave|host portal'
 sed 's/\x1b\[[0-9;]*m//g' /tmp/shell.log | grep -E 'WARN|ERROR' | grep -vE "$quiet" > /tmp/unexpected
 if [ -s /tmp/unexpected ]; then fail "clean shell log" "$(sort -u /tmp/unexpected | head -8)"; else ok "clean shell log"; fi
 

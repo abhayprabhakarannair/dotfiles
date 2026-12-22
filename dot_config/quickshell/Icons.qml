@@ -3,21 +3,20 @@ pragma Singleton
 import Quickshell
 
 Singleton {
+    readonly property string prompt: ">"
+    readonly property string controls: "\u{f062e}"
+    readonly property string cpu: "\u{f0ee0}"
+    readonly property string fingerprint: "\u{f0237}"
     readonly property string plus: "\u{f0415}"
-    readonly property string more: "\u{f01d9}"
-    readonly property string desktop: "\u{f0379}"
     readonly property string search: "\u{f0349}"
-    readonly property string selected: "\u{f0142}"
-    readonly property string chip: "\u{f035b}"
+    readonly property string memory: "\u{f035b}"
 
     readonly property string lock: "\u{f033e}"
-    readonly property string key: "\u{f0306}"
     readonly property string suspend: "\u{f0904}"
     readonly property string logout: "\u{f0343}"
     readonly property string reboot: "\u{f0709}"
     readonly property string power: "\u{f0425}"
     readonly property string awake: "\u{f0176}"
-    readonly property string awakeOff: "\u{f06ca}"
     readonly property string night: "\u{f0594}"
     readonly property string sunny: "\u{f05a8}"
 
@@ -28,8 +27,7 @@ Singleton {
     readonly property string radioOn: "\u{f043e}"
     readonly property string radioOff: "\u{f043d}"
 
-    readonly property string bell: "\u{f009c}"
-    readonly property string bellUnread: "\u{f0178}"
+    readonly property string bell: "\u{f0178}"
     readonly property string bellOff: "\u{f009b}"
 
     readonly property string bluetooth: "\u{f00af}"
@@ -38,7 +36,6 @@ Singleton {
 
     readonly property string ethernet: "\u{f0200}"
     readonly property string networkOff: "\u{f05aa}"
-    readonly property string secured: "\u{f0341}"
 
     readonly property string speaker: "\u{f04c3}"
     readonly property string microphone: "\u{f036c}"

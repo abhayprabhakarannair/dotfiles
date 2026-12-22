@@ -47,6 +47,7 @@ time_format = "%H:%M"
 
 [container]
 symbol = "\uf4b7"
+style = "bold white"
 
 [jobs]
 symbol = "\uf013 "

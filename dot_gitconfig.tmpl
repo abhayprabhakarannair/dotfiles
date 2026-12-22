@@ -4,6 +4,25 @@
 	signingkey = {{ .chezmoi.homeDir }}/.ssh/github.pub
 [core]
 	hooksPath = .githooks
+	pager = {{ .chezmoi.homeDir }}/.local/bin/git-pager
+[interactive]
+	diffFilter = {{ .chezmoi.homeDir }}/.local/bin/git-pager --color-only
+[delta]
+	syntax-theme = ansi
+	file-style = bold
+	file-decoration-style = none
+	hunk-header-style = blue
+	hunk-header-decoration-style = none
+[delta "grey-dark"]
+	plus-style = syntax "#263023"
+	plus-emph-style = syntax bold ul "#263023"
+	minus-style = syntax "#2f1d1b"
+	minus-emph-style = syntax bold ul "#2f1d1b"
+[delta "grey-light"]
+	plus-style = syntax "#d3dfca"
+	plus-emph-style = syntax bold ul "#d3dfca"
+	minus-style = syntax "#e6c9c4"
+	minus-emph-style = syntax bold ul "#e6c9c4"
 [gpg]
 	format = ssh
 [gpg "ssh"]

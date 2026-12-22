@@ -1,0 +1,8 @@
+#!/bin/sh
+# delta, in the colours of the desktop's light or dark mode.
+command -v delta >/dev/null || case "$*" in *--color-only*) exec cat ;; *) exec less -FRX ;; esac
+case $(gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null) in
+    *light*) mode=light ;;
+    *) mode=dark ;;
+esac
+exec delta --$mode --features grey-$mode "$@"

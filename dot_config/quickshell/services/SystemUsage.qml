@@ -14,7 +14,7 @@ Singleton {
     property real memUsed: 0
     property real memTotal: 0
     readonly property int memPercent: memTotal > 0 ? Math.round(memUsed / memTotal * 100) : 0
-    readonly property bool busy: cpu >= Config.system.warning || memPercent >= Config.system.warning
+    readonly property bool busy: cpu >= Config.system.critical || memPercent >= Config.system.critical
     property var processes: []
     property var lastStat: null
 

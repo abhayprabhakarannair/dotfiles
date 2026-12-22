@@ -70,7 +70,7 @@ Item {
 
         Item {
             id: viewport
-            Layout.preferredWidth: root.tagWidth * Config.bar.visibleTags
+            Layout.preferredWidth: root.tagWidth * Math.min(root.shownIds.length, Config.bar.visibleTags)
             Layout.fillHeight: true
             clip: true
 

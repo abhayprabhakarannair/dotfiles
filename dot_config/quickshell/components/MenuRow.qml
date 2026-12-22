@@ -22,8 +22,9 @@ MouseArea {
         : mark === MenuRow.Radio ? (checked ? Icons.radioOn : Icons.radioOff) : ""
     property string text: ""
     property string detail: ""
+    property color detailColor: Theme.muted
     property color glyphColor: mark === MenuRow.None ? Theme.foreground
-        : checked ? Theme.accent : Theme.muted
+        : checked ? Theme.foreground : Theme.muted
     property color textColor: Theme.foreground
 
     implicitWidth: row.implicitWidth + Theme.inset * 2
@@ -46,7 +47,7 @@ MouseArea {
         }
         spacing: Theme.inset
 
-        Label {
+        Glyph {
             visible: root.glyph.length > 0
             text: root.glyph
             color: root.glyphColor
@@ -62,7 +63,7 @@ MouseArea {
         Label {
             visible: root.detail.length > 0
             text: root.detail
-            color: Theme.muted
+            color: root.detailColor
         }
     }
 }

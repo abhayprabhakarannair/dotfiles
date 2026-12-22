@@ -19,6 +19,6 @@ rustup default stable && rustup component add rust-analyzer
 
 ## desktop
 
-MangoWC + Quickshell, Rose Pine dark/Dawn. `SUPER+SHIFT+t` or the bar's moon/sun switches light and dark. Yazi is the file manager and file picker. `qs-dmenu` is a dmenu for scripts.
+MangoWC + Quickshell, grey dark/light theme in BlexMono. `SUPER+SHIFT+t` or the bar's controls menu switches light and dark. Yazi is the file manager and file picker. `qs-dmenu` is a dmenu for scripts.
 
 `tests/run` starts the desktop headless in a container and uses it; screenshots land in `tests/out`.

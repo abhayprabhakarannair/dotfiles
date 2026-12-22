@@ -35,7 +35,7 @@ Scope {
         onSecureChanged: Session.secure = secure
 
         WlSessionLockSurface {
-            color: Theme.background
+            color: Theme.desktop
 
             WallpaperImage {}
 
@@ -53,11 +53,12 @@ Scope {
                 PasswordPrompt {
                     width: parent.width
                     header: Qt.formatDateTime(clock.date, Config.clock.format)
-                        + "  " + Qt.formatDateTime(clock.date, Config.clock.dateFormat)
-                    glyph: Icons.lock
+                    detail: Qt.formatDateTime(clock.date, Config.clock.dateFormat)
                     placeholder: "password"
                     status: Session.checking ? "checking…" : Session.failure
                     error: !Session.checking && Session.failure.length > 0
+                    finger: Fingerprint.status
+                    fingerError: Fingerprint.missed && !Fingerprint.exhausted
                     onSubmitted: password => Session.authenticate(password)
                     onCancelled: input.text = ""
                     holdFocus: true

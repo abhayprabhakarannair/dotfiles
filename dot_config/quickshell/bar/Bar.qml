@@ -14,7 +14,7 @@ PanelWindow {
     property bool shown: true
     property real progress: 0
     readonly property bool interactive: shown && progress > 0
-    readonly property real barWidth: Math.min(Theme.barMaxWidth, width)
+    readonly property real barWidth: width
     readonly property real sidesWidth: row.width - clock.implicitWidth - row.spacing * 2
     readonly property real leftWidth: {
         const half = Math.round(sidesWidth / 2);
@@ -32,9 +32,13 @@ PanelWindow {
         shown = !shown;
     }
 
+    function toggleControls(): void {
+        statusRow.controls.toggle();
+    }
+
     onShownChanged: {
         if (!shown)
-            Popouts.dismiss();
+            Popouts.close();
         animate();
     }
     Component.onCompleted: if (shown) animate()
@@ -65,13 +69,8 @@ PanelWindow {
         left: true
         right: true
     }
-    margins {
-        top: Theme.gutter
-        left: Theme.barSideMargin(screen)
-        right: Theme.gutter
-    }
     // Keep the surface size fixed; resizing stutters and leaves stale frames.
-    implicitHeight: Math.min(Theme.barHeight + Theme.popoutMaxHeight, screen.height - Theme.gutter * 2)
+    implicitHeight: Math.min(Theme.barHeight + Theme.popoutMaxHeight, screen.height)
     visible: shown || progress > 0
     exclusiveZone: visible ? Theme.barHeight : 0
     focusable: false
@@ -115,10 +114,8 @@ PanelWindow {
 
         RowLayout {
             id: row
-            x: Theme.inset
-            y: outline.line
-            width: root.barWidth - Theme.inset * 2
-            height: outline.barBottom - outline.line * 2
+            width: root.barWidth
+            height: outline.barBottom - outline.line
             spacing: Theme.gutter
 
             Item {
@@ -131,10 +128,6 @@ PanelWindow {
                     id: leftGroup
                     height: parent.height
                     spacing: Theme.gutter
-
-                    LayoutPicker {
-                        monitor: root.monitor
-                    }
 
                     Tags {
                         Layout.fillHeight: true
@@ -158,25 +151,11 @@ PanelWindow {
 
                 StatusLine {
                     id: statusRow
+                    monitor: root.monitor
                     anchors.right: parent.right
                     height: parent.height
                 }
             }
-        }
-
-        Extension {
-            id: extension
-            x: Theme.snap(root.barWidth, root.devicePixelRatio)
-            y: outline.line
-            height: outline.barBottom - outline.line * 2
-            dpr: root.devicePixelRatio
-            room: root.width - x - outline.line
-        }
-
-        Binding {
-            target: Popouts
-            property: "extensionRoom"
-            value: extension.room
         }
 
         IdleInhibitor {
@@ -197,7 +176,7 @@ PanelWindow {
             id: outline
             anchors.fill: parent
             dpr: root.devicePixelRatio
-            barWidth: root.barWidth + extension.extent
+            barWidth: root.barWidth
             popout: popout
         }
     }

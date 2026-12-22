@@ -1,0 +1,46 @@
+# Colour names come from Ghostty's palette, so this follows light and dark.
+# There, black is the border grey, gray the text and white the strongest text.
+[mgr]
+cwd = { fg = "white", bold = true }
+border_style = { fg = "darkgray" }
+
+[tabs]
+active = { reversed = true, bold = true }
+inactive = { fg = "white", bg = "black" }
+sep_inner = { open = "", close = "" }
+sep_outer = { open = "", close = "" }
+
+[mode]
+normal_main = { reversed = true, bold = true }
+normal_alt = { fg = "white", bg = "black" }
+select_main = { reversed = true, bold = true }
+select_alt = { fg = "white", bg = "black" }
+unset_main = { reversed = true, bold = true }
+unset_alt = { fg = "white", bg = "black" }
+
+[indicator]
+parent = { fg = "white", bg = "black" }
+current = { fg = "white", bg = "black", bold = true }
+padding = { open = " ", close = " " }
+
+[status]
+sep_left = { open = "", close = "" }
+sep_right = { open = "", close = "" }
+perm_type = { fg = "darkgray" }
+perm_read = { fg = "darkgray" }
+perm_write = { fg = "darkgray" }
+perm_exec = { fg = "darkgray" }
+progress_normal = { fg = "white", bg = "black" }
+progress_error = { fg = "red", bg = "black" }
+
+[which]
+border = { fg = "darkgray" }
+cand = { fg = "white", bold = true }
+desc = { fg = "gray" }
+
+[pick]
+border = { fg = "darkgray" }
+active = { fg = "white", bold = true }
+
+[input]
+border = { fg = "darkgray" }

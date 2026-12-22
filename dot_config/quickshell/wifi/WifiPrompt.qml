@@ -38,7 +38,6 @@ PromptWindow {
         id: prompt
         width: parent.width
         header: "join " + (root.network?.name ?? "")
-        glyph: Icons.secured
         placeholder: "password"
         status: root.failure || (root.network?.stateChanging ? "connecting…" : "")
         error: root.failure.length > 0

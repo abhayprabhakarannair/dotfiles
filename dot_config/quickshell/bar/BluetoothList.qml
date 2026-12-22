@@ -35,12 +35,14 @@ Menu {
             required property Bt.BluetoothDevice modelData
             Layout.fillWidth: true
             glyph: modelData.connected ? Icons.bluetoothConnected : Icons.bluetooth
-            glyphColor: modelData.connected ? Theme.accent : Theme.muted
+            glyphColor: modelData.connected ? Theme.foreground : Theme.muted
             text: modelData.name
-            textColor: modelData.connected ? Theme.accent : modelData.paired ? Theme.foreground : Theme.muted
+            textColor: modelData.connected || modelData.paired ? Theme.foreground : Theme.muted
             detail: modelData.pairing ? "pairing…"
                 : modelData.connected && modelData.batteryAvailable ? Format.percent(modelData.battery)
                 : modelData.paired ? "" : "new"
+            detailColor: modelData.connected && modelData.batteryAvailable
+                ? Theme.supply(modelData.battery * 100, Config.battery.low, Config.battery.critical) : Theme.muted
             acceptedButtons: Qt.LeftButton | Qt.RightButton
             onTriggered: secondary => secondary
                 ? Bluetooth.forget(modelData) : Bluetooth.activate(modelData)

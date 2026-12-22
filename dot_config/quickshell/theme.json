@@ -1,21 +1,31 @@
 {
   "dark": {
-    "background": "#191724",
-    "foreground": "#e0def4",
-    "muted": "#6e6a86",
-    "accent": "#c4a7e7",
-    "warning": "#f6c177",
-    "critical": "#eb6f92"
+    "desktop": "#131313",
+    "background": "#1c1c1c",
+    "hover": "#262626",
+    "border": "#333332",
+    "foreground": "#c0c0be",
+    "muted": "#959593",
+    "accent": "#9c9c9a",
+    "fair": "#e5c15c",
+    "bad": "#fc8a78",
+    "warning": "#aa9450",
+    "critical": "#fc9e90"
   },
   "light": {
-    "background": "#faf4ed",
-    "foreground": "#575279",
-    "muted": "#9893a5",
-    "accent": "#907aa9",
-    "warning": "#ea9d34",
-    "critical": "#b4637a"
+    "desktop": "#c0c0be",
+    "background": "#dededc",
+    "hover": "#d3d3d1",
+    "border": "#b0b0ae",
+    "foreground": "#333332",
+    "muted": "#595957",
+    "accent": "#565654",
+    "fair": "#874a00",
+    "bad": "#a3231b",
+    "warning": "#655715",
+    "critical": "#6f3e38"
   },
-  "font": { "family": "JetBrainsMono Nerd Font", "size": 11 },
+  "font": { "family": "BlexMono Nerd Font", "size": 9.75 },
   "borderWidth": 1,
   "motion": {
     "enter": { "duration": 250, "curve": [0.05, 0.7, 0.1, 1.0] },

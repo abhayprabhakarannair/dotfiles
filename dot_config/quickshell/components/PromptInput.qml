@@ -4,14 +4,13 @@ import qs
 TextInput {
     id: root
 
-    property string glyph: ""
     property string placeholder: ""
 
     leftPadding: glyphLabel.width + Theme.inset
     color: Theme.foreground
     selectionColor: Theme.accent
     selectedTextColor: Theme.background
-    passwordCharacter: "•"
+    passwordCharacter: "*"
     font.family: Theme.fontFamily
     font.pixelSize: Theme.fontSize
     renderType: Text.CurveRendering
@@ -22,8 +21,8 @@ TextInput {
     Label {
         id: glyphLabel
         anchors.verticalCenter: parent.verticalCenter
-        text: root.glyph
-        color: Theme.accent
+        text: Icons.prompt
+        color: Theme.muted
     }
 
     Label {

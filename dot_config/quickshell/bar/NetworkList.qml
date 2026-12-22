@@ -33,11 +33,11 @@ Menu {
         MenuRow {
             required property Nm.WifiNetwork modelData
             Layout.fillWidth: true
-            glyph: Icons.wifi(modelData.signalStrength * 100)
-            glyphColor: modelData.connected ? Theme.accent : Theme.muted
+            readonly property int strength: Math.round(modelData.signalStrength * 100)
+            glyph: Icons.wifi(strength)
+            glyphColor: Theme.signal(strength)
             text: modelData.name
-            textColor: modelData.connected ? Theme.accent : Theme.foreground
-            detail: modelData.stateChanging ? "…" : Network.secured(modelData) ? Icons.secured : ""
+            detail: modelData.stateChanging ? "…" : (modelData.connected ? "connected " : Network.secured(modelData) ? "" : "open ") + strength + "%"
             acceptedButtons: Qt.LeftButton | Qt.RightButton
             onTriggered: secondary => secondary
                 ? Network.forget(modelData) : Network.choose(modelData)

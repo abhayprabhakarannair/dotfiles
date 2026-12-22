@@ -13,41 +13,10 @@ Singleton {
     property bool shown: false
     property bool hovered: false
 
-    property Component extension: null
-    property Item extensionOwner: null
-    readonly property bool extended: extension !== null
-    property real extensionRoom: 0
-
-    readonly property bool grabbing: (shown && pinned) || extended
+    readonly property bool grabbing: shown && pinned
 
     function isOpenFor(item: Item): bool {
         return shown && owner === item;
-    }
-
-    function extend(item: Item, component: Component): void {
-        if (pinned)
-            close();
-        extensionOwner = item;
-        extension = component;
-    }
-
-    function retract(): void {
-        if (pinned)
-            close();
-        extension = null;
-        extensionOwner = null;
-    }
-
-    function toggleExtension(item: Item, component: Component): void {
-        if (extended && extensionOwner === item)
-            retract();
-        else
-            extend(item, component);
-    }
-
-    function dismiss(): void {
-        close();
-        retract();
     }
 
     function show(item: Item, component: Component, pin: bool): void {
@@ -74,8 +43,6 @@ Singleton {
     function release(item: Item): void {
         if (owner === item)
             close();
-        if (extensionOwner === item)
-            retract();
     }
 
     function toggle(item: Item, component: Component): void {

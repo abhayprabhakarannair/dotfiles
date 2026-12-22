@@ -10,6 +10,6 @@ if [ "$(gsettings get $s color-scheme)" = "'default'" ]; then
     gsettings set $s icon-theme Papirus-Dark
 fi
 gsettings set $s font-name 'Inter 11'
-gsettings set $s monospace-font-name 'JetBrainsMono Nerd Font 11'
+gsettings set $s monospace-font-name 'BlexMono Nerd Font 11'
 gsettings set $s cursor-theme Bibata-Modern-Classic
 gsettings set $s cursor-size 24

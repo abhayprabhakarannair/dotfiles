@@ -39,7 +39,6 @@ Singleton {
 
             property JsonObject bar: JsonObject {
                 property int visibleTags: 3
-                property int columns: 102
                 property var screenNames: []
             }
 
@@ -66,7 +65,8 @@ Singleton {
                 property int interval: 3000
                 property int processInterval: 2000
                 property int processCount: 6
-                property int warning: 90
+                property int warning: 70
+                property int critical: 90
             }
 
             property JsonObject notifications: JsonObject {
@@ -83,6 +83,7 @@ Singleton {
 
             property JsonObject launcher: JsonObject {
                 property int rows: 8
+                property int columns: 102
                 property var terminal: ["ghostty", "-e"]
                 property string emojiData: "/usr/share/unicode/emoji/emoji-test.txt"
             }
