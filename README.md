@@ -24,3 +24,4 @@ MangoWC + Quickshell, grey dark/light theme in BlexMono. `SUPER+SHIFT+t` or the 
 Open the launcher with `SUPER+Space`, choose **Set wallpaper**, and press Enter on one image in Yazi. Filenames containing newlines aren't supported. The same wallpaper is saved for all monitors and the lock screen. It stays selected after restart. If a wallpaper folder is configured, **Next wallpaper** resumes rotation.
 
 `tests/run` starts the desktop headless in a container and uses it; screenshots land in `tests/out`.
+Run `IMAGE=<os image> tests/run chooser` to check the image's real Ghostty and Yazi wallpaper picker under headless Sway.

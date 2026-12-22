@@ -69,7 +69,7 @@ Singleton {
                 const spec = root.kinds[root.current];
                 Notifs.post(spec.done, Format.truncate(Format.oneLine(output), 200), false);
                 if (spec.saves)
-                    Hooks.run("screenshot", { QS_FILE: output });
+                    Hooks.run("screenshot", { QS_FILE: text });
             }
         }
     }

@@ -30,12 +30,15 @@ Singleton {
     }
 
     function record(args: list<string>): void {
-        file = Config.screenshot.recordingDir + "/" + Qt.formatDateTime(new Date(), "yyyy-MM-dd_hh-mm-ss") + ".mp4";
+        proc.directory = Config.screenshot.recordingDir;
+        const name = Qt.formatDateTime(new Date(), "yyyy-MM-dd_hh-mm-ss");
+        file = "";
         if (Config.screenshot.recordAudio)
             args.push("--audio=@DEFAULT_MONITOR@");
         proc.exec(["sh", "-c",
-            'mkdir -p "${1%/*}" || exit 1; file=$1; shift; echo started; exec wf-recorder -y "$@" -f "$file"',
-            "sh", file, ...args]);
+            'mkdir -p -- "$1" && file=$(mktemp --suffix=.mp4 -- "$1/$2.XXXXXX") || exit 1; '
+            + 'shift 2; printf "file:%s\\n" "${file##*/}"; exec wf-recorder -y "$@" -f "$file"',
+            "sh", proc.directory, name, ...args]);
     }
 
     function failed(detail: string): void {
@@ -69,10 +72,12 @@ Singleton {
 
     Process {
         id: proc
+        property string directory: ""
         stdout: SplitParser {
             onRead: line => {
-                if (line !== "started")
+                if (root.recording || !line.startsWith("file:"))
                     return;
+                root.file = proc.directory + "/" + line.slice(5);
                 root.started = Date.now();
                 Hooks.run("recordingStarted", { QS_FILE: root.file });
             }
@@ -84,6 +89,8 @@ Singleton {
             const was = root.recording;
             root.started = 0;
             if (code !== 0) {
+                if (was)
+                    Quickshell.execDetached(["sh", "-c", '[ -s "$1" ] || rm -f -- "$1"', "sh", root.file]);
                 root.failed(errors.text.trim().split("\n").pop() ?? "");
             } else if (was) {
                 Notifs.post("Recording saved", root.file, false);
