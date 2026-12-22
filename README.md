@@ -7,6 +7,8 @@ chezmoi init --apply abhayprabhakarannair/dotfiles
 mise install
 ```
 
+chezmoi installs mise to `~/.local/bin`, which the dev distrobox shares. Open a new terminal before `mise install`. Update mise with `mise self-update`.
+
 ## dev distrobox
 
 ```bash

@@ -9,10 +9,12 @@ if ! [[ "$PATH" =~ "$HOME/.local/bin:$HOME/bin:" ]]; then
 fi
 export PATH
 
-# distrobox lacks the image's /etc/profile.d/mise.sh
 if [ -n "$CONTAINER_ID" ]; then
     PATH="$HOME/.cargo/bin:$PATH"
-    command -v mise >/dev/null && eval "$(mise activate bash)"
+fi
+
+if command -v mise >/dev/null; then
+    eval "$(mise activate bash)"
 fi
 
 export EDITOR=nvim
