@@ -1,0 +1,24 @@
+# Programs the desktop config runs. The os image has to provide all of them.
+brightnessctl
+cliphist
+find
+ghostty
+gio
+grim
+gsettings
+hyprpicker
+mmsg
+notify-send
+pw-play
+qalc
+qs
+satty
+slurp
+tesseract
+top
+wf-recorder
+wl-clip-persist
+wl-copy
+wl-paste
+wpctl
+yazi
