@@ -31,8 +31,17 @@ Singleton {
         Networking.wifiEnabled = on;
     }
 
+    // OWE encrypts without a password, so joining it is like joining an open network.
     function secured(network: var): bool {
-        return network.security !== WifiSecurityType.Open;
+        return network.security !== WifiSecurityType.Open && network.security !== WifiSecurityType.Owe;
+    }
+
+    // Asks for a password where one is enough; connectWithPsk ignores every other type.
+    function ask(network: var): void {
+        if ([WifiSecurityType.WpaPsk, WifiSecurityType.Wpa2Psk, WifiSecurityType.Sae].includes(network.security))
+            asking = network;
+        else
+            Notifs.post("Cannot join " + network.name, "Set up this network in NetworkManager first", true);
     }
 
     function choose(network: var): void {
@@ -42,7 +51,7 @@ Singleton {
             joining = network;
             network.connect();
         } else {
-            asking = network;
+            ask(network);
         }
     }
 
@@ -65,7 +74,7 @@ Singleton {
         }
         function onConnectionFailed(reason) {
             if (reason === ConnectionFailReason.NoSecrets)
-                root.asking = root.joining;
+                root.ask(root.joining);
             root.joining = null;
         }
     }

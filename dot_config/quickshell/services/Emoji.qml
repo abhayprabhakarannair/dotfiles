@@ -13,10 +13,17 @@ Singleton {
     readonly property var index: new Search.Index()
 
     property int revision: 0
+    property bool failed: false
 
     function load(): void {
-        if (file.path === "" && Config.launcher.emojiData !== "")
+        const retry = failed;
+        failed = false;
+        if (file.path !== Config.launcher.emojiData) {
+            parse("");
             file.path = Config.launcher.emojiData;
+        } else if (retry) {
+            file.reload();
+        }
     }
 
     function search(query: string, limit: int): var {
@@ -42,6 +49,9 @@ Singleton {
     FileView {
         id: file
         onLoaded: root.parse(text())
-        onLoadFailed: error => console.warn("emoji: cannot read", path, error)
+        onLoadFailed: error => {
+            root.failed = true;
+            console.warn("emoji: cannot read", path, error);
+        }
     }
 }

@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Services.SystemTray
 import qs
 import qs.components
+import "../lib/tray.mjs" as Tray
 
 Flickable {
     id: root
@@ -47,11 +48,9 @@ Flickable {
                 cursorShape: Qt.PointingHandCursor
 
                 function triggerOpenAction(): bool {
-                    const openEntry = menuOpener.children.values.find(entry => {
-                        const text = entry.text.trim().toLowerCase();
-                        return entry.enabled && !entry.isSeparator
-                            && /^(open|show|restore)\b/.test(text);
-                    });
+                    const names = [modelData.title, modelData.id];
+                    const openEntry = menuOpener.children.values.find(entry =>
+                        entry.enabled && !entry.isSeparator && Tray.opensApp(entry.text, names));
                     if (!openEntry)
                         return false;
                     openEntry.triggered();

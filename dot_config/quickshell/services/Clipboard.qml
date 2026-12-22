@@ -16,11 +16,19 @@ Singleton {
     property int revision: 0
     property var history: []
     property var decoded: ({})
+    // The preview cache is being emptied; the new list prepares its own previews.
+    property bool refreshing: false
     readonly property string cacheDir: Quickshell.cachePath("clipboard")
     readonly property string pinDir: Quickshell.statePath("pins")
 
     function refresh(): void {
+        if (lister.running)
+            return;
+        refreshing = true;
         decoded = {};
+        // A decode still running may lose its file, so its result doesn't count.
+        decoder.entry = null;
+        decoder.pending = null;
         lister.exec(["sh", "-c", 'rm -rf "$1" && mkdir -p "$1" && cliphist list', "sh", cacheDir]);
     }
 
@@ -49,7 +57,7 @@ Singleton {
         else if (entry.file)
             Quickshell.execDetached(["sh", "-c", 'wl-copy -t "image/$2" < "$1"', "sh", entry.file, entry.ext]);
         else
-            Quickshell.execDetached(["sh", "-c", 'printf %s "$1" | wl-copy', "sh", entry.text]);
+            copier.copy(entry.text);
     }
 
     function togglePin(entry: var): void {
@@ -73,7 +81,7 @@ Singleton {
     }
 
     function prepare(entry: var): void {
-        if (!entry?.image || entry.file || decoded[entry.id])
+        if (refreshing || !entry?.image || entry.file || decoded[entry.id])
             return;
         if (decoder.running) {
             decoder.pending = entry;
@@ -101,6 +109,7 @@ Singleton {
             onStreamFinished: {
                 root.history = Cliphist.entries(text)
                     .map(entry => entry.image ? Object.assign({ glyph: Icons.image }, entry) : entry);
+                root.refreshing = false;
                 root.rebuild();
             }
         }
@@ -111,12 +120,30 @@ Singleton {
         property var entry: null
         property var pending: null
         onExited: code => {
-            if (code === 0)
+            if (code === 0 && entry)
                 root.decoded = Object.assign({}, root.decoded, { [entry.id]: true });
             const next = pending;
             pending = null;
             if (next)
                 root.prepare(next);
+        }
+    }
+
+    // Through stdin, since a single argument is limited to 128 KiB.
+    Process {
+        id: copier
+        property string text: ""
+
+        function copy(content: string): void {
+            text = content;
+            stdinEnabled = true;
+            exec(["wl-copy"]);
+        }
+
+        onStarted: {
+            write(text);
+            text = "";
+            stdinEnabled = false;
         }
     }
 
