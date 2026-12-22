@@ -38,14 +38,18 @@ Menu {
             glyphColor: modelData.connected ? Theme.foreground : Theme.muted
             text: modelData.name
             textColor: modelData.connected || modelData.paired ? Theme.foreground : Theme.muted
-            detail: modelData.pairing ? "pairing…"
+            detail: armed ? "again to forget" : modelData.pairing ? "pairing…"
                 : modelData.connected && modelData.batteryAvailable ? Format.percent(modelData.battery)
                 : modelData.paired ? "" : "new"
             detailColor: modelData.connected && modelData.batteryAvailable
                 ? Theme.supply(modelData.battery * 100, Config.battery.low, Config.battery.critical) : Theme.muted
             acceptedButtons: Qt.LeftButton | Qt.RightButton
-            onTriggered: secondary => secondary
-                ? Bluetooth.forget(modelData) : Bluetooth.activate(modelData)
+            onTriggered: secondary => {
+                if (!secondary)
+                    Bluetooth.activate(modelData);
+                else if (modelData.paired && confirmed())
+                    Bluetooth.forget(modelData);
+            }
         }
     }
 }

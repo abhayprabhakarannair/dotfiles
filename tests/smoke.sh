@@ -115,10 +115,15 @@ cat >/tmp/process-probe/probe.qml <<'QML'
 import QtQuick
 import Quickshell
 import qs.bar
+import qs.components
 import qs.services
 
 ShellRoot {
     ProcessList {}
+    MenuRow {
+        id: row
+        Component.onCompleted: console.info("confirmed", row.confirmed(), row.confirmed(), row.confirmed());
+    }
     Connections {
         target: SystemUsage
         function onProcessesChanged() {
@@ -131,6 +136,7 @@ QML
 qs -p /tmp/process-probe/probe.qml > /tmp/process-probe.log 2>&1 &
 probe_pid=$!
 check "process popout samples in Qt" grep -q "process sample received" /tmp/process-probe.log
+check "forgetting takes two requests" grep -q "confirmed false true false" /tmp/process-probe.log
 kill "$probe_pid" 2>/dev/null
 wait "$probe_pid" 2>/dev/null
 
