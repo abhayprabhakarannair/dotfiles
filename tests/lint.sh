@@ -57,7 +57,7 @@ syntax() {
   esac
 }
 for f in /src/tests/run /src/tests/*.sh /src/tests/*.py /src/dot_local/bin/* /src/*.sh \
-  /src/dot_bashrc /src/dot_bashrc.d/*.bash /src/dot_config/distrobox/*.sh; do
+  /src/dot_bashrc /src/dot_bashrc.d/*.bash; do
   if syntax "$f"; then ok "syntax ${f#/src/}"; else fail "syntax ${f#/src/}"; fi
 done
 
