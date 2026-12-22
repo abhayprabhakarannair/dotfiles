@@ -108,8 +108,10 @@ vim.api.nvim_create_autocmd("LspAttach", {
 
         if not client:supports_method("textDocument/willSaveWaitUntil")
             and client:supports_method("textDocument/formatting") then
+            local format = vim.api.nvim_create_augroup("config.format." .. client.name, { clear = false })
+            vim.api.nvim_clear_autocmds({ group = format, buffer = buf })
             vim.api.nvim_create_autocmd("BufWritePre", {
-                group = group,
+                group = format,
                 buffer = buf,
                 callback = function()
                     vim.lsp.buf.format({ bufnr = buf, id = client.id, timeout_ms = 1000 })
