@@ -1,0 +1,4 @@
+#!/bin/sh
+# cc, linking with mold if it is there: the dev box has it, the host may not.
+command -v mold >/dev/null && set -- -fuse-ld=mold "$@"
+exec cc "$@"

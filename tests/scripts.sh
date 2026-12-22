@@ -20,4 +20,47 @@ wait "$gone"
 session 3 "$gone"
 check "the shell is not restarted without mango" runs 1
 
+# dev-add: checks packages in the box before touching the ini.
+unset CONTAINER_ID
+. "$HOME/.bashrc.d/dev.bash"
+ini=/tmp/distrobox.ini
+stub chezmoi "[ \"\$1\" = source-path ] && echo $ini; exit 0"
+stub distrobox 'case $1 in
+  list) cat /tmp/boxes ;;
+  enter) case " $* " in *" missing "*) exit 100 ;; esac; echo "$*" >> /tmp/distrobox.log ;;
+  assemble) echo "$*" >> /tmp/distrobox.log ;;
+esac'
+echo 'a259 | dev                  | Up 3 hours' > /tmp/boxes
+packages() { grep -qxF "additional_packages=\"$1\"" $ini || { cat $ini; false; }; }
+rebuilt() { grep -q "assemble create --replace" /tmp/distrobox.log; }
+dev_add() {
+  : > /tmp/distrobox.log
+  printf '[dev]\nadditional_packages="%s"\n' "curl g++" > $ini
+  dev-add "$@" >/tmp/dev-add.log 2>&1
+}
+dev_add jq libssl-dev && check "dev-add adds packages" packages "curl g++ jq libssl-dev" && check "dev-add rebuilds" rebuilt
+dev_add jq curl jq g++ && check "dev-add skips duplicates" packages "curl g++ jq"
+dev_add curl && ! rebuilt && ok "dev-add leaves the box alone with nothing new" || fail "dev-add with nothing new"
+refused() {
+  local name=$1
+  shift
+  if dev_add "$@" || rebuilt; then fail "$name"; else check "$name" packages "curl g++"; fi
+}
+refused "dev-add refuses an unknown package" jq missing
+refused "dev-add refuses sed characters" 'a/b&c'
+refused "dev-add refuses apt's removal suffix" curl-
+refused "dev-add refuses a flag" --help
+: > /tmp/boxes
+refused "dev-add needs a box to check in" jq
+echo 'a259 | dev | Up' > /tmp/boxes
+echo "additional_packages='curl'" > $ini
+if dev-add jq >/dev/null 2>&1; then fail "dev-add with an ini it can't read"; else ok "dev-add refuses an ini it can't read"; fi
+
+# cc-mold: asks for mold only where there is one.
+stub cc 'echo "$*"'
+rm -f /tmp/stub/mold
+[ "$("$HOME/.local/bin/cc-mold" -o x)" = "-o x" ] && ok "links without mold" || fail "links without mold"
+stub mold ''
+[ "$("$HOME/.local/bin/cc-mold" -o x)" = "-fuse-ld=mold -o x" ] && ok "links with mold" || fail "links with mold"
+
 exit $((fails > 0))

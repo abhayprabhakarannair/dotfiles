@@ -1,2 +1,3 @@
 [target.x86_64-unknown-linux-gnu]
-rustflags = ["-C", "link-arg=-fuse-ld=mold"]
+# Relative to $HOME. Links with mold where it is installed.
+linker = ".local/bin/cc-mold"

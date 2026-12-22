@@ -63,7 +63,7 @@ done
 
 while read -r cmd; do
   case $cmd in ''|'#'*) continue ;; esac
-  grep -rqwF -- "$cmd" "$HOME/.config" "$HOME/.local" /src/run_onchange_after_desktop.sh || fail "commands.txt" "$cmd is listed but unused"
+  grep -rqwF -- "$cmd" "$HOME/.config" "$HOME/.local" /src/run_onchange_after_settings.sh || fail "commands.txt" "$cmd is listed but unused"
 done < /src/tests/commands.txt
 
 # Every program mango starts has to be on the list the os image is checked against, or in this repo.
