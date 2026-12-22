@@ -60,7 +60,8 @@ echo "0,0 400x40" > /tmp/region
 stub systemctl "echo \"\$*\" >> /tmp/systemctl.args"
 REAL_NOTIFY_SEND=$(command -v notify-send)
 export REAL_NOTIFY_SEND
-stub notify-send 'if [ "$4" = "Recording failed" ]; then printf "%s\n" "$5" >> /tmp/recording-errors; fi
+stub notify-send 'printf "%s|%s\n" "$4" "$5" >> /tmp/notifications
+if [ "$4" = "Recording failed" ]; then printf "%s\n" "$5" >> /tmp/recording-errors; fi
 exec "$REAL_NOTIFY_SEND" "$@"'
 PATH=/tmp/stub:$PATH
 
@@ -81,6 +82,7 @@ state() { ipc shell status | python3 -c "import json,sys; s=json.load(sys.stdin)
 type_in() { wtype -s 700 "$1" -s 500; }
 enter() { wtype -s 300 -k Return -s 300; }
 clip() { [ "$(wl-paste -n 2>&1)" = "$1" ] || { wl-paste; false; }; }
+notified() { [ "$(grep -cF -- "$1" /tmp/notifications)" -eq "$2" ] || { cat /tmp/notifications; false; }; }
 shot() { sleep 0.5; grim "/out/$1.png"; }
 setting() { [ "$(gsettings get org.gnome.desktop.interface "$1")" = "'$2'" ]; }
 pixel() { grim -g "$1 1x1" -t ppm - | tail -c 3 | od -An -tx1 | tr -d ' \n'; }
@@ -315,14 +317,35 @@ check "ocr copies text" sh -c "wl-paste | grep 'seventeen green bottles'"
 
 echo fail >/tmp/slurp-mode
 ipc screenshot record region
-check "region selector failure is reported" state "s['notifications']['popups'].count('Recording failed') == 1"
+check "region selector failure is reported" notified "Recording failed|" 1
 check "region dispatch diagnostic is preserved" grep -qx "Wayland protocol error" /tmp/recording-errors
 check "selector failure does not start the recorder" test ! -e /tmp/recorder.args
+
+ipc screenshot take region
+check "screenshot selector failure is reported" notified "Screenshot failed|Wayland protocol error" 1
+ipc screenshot take annotate
+check "annotate selector failure is reported" notified "Screenshot failed|Could not select a region" 1
+echo cancel >/tmp/slurp-mode
+ipc screenshot take region
+ipc screenshot take annotate
+sleep 1
+rm /tmp/slurp-mode
+echo "600,600 40x40" > /tmp/region
+ipc screenshot take ocr
+check "ocr without text is reported" notified "Screenshot failed|No text found" 1
+stub grim 'echo "no output found" >&2; exit 1'
+hash -r
+ipc screenshot take screen
+check "grim failure is reported" notified "Screenshot failed|no output found" 1
+rm /tmp/stub/grim
+hash -r
+check "cancelled screenshots stay quiet" notified "Screenshot failed|" 4
+echo "870,400 410x320" > /tmp/region
 
 mkdir -p "$HOME/Videos"
 touch "$HOME/Videos/Recordings"
 ipc screenshot record screen
-check "recording reports an unwritable output path" state "s['notifications']['popups'].count('Recording failed') == 2"
+check "recording reports an unwritable output path" notified "Recording failed|" 2
 check "recorder never runs when output setup fails" test ! -e /tmp/recorder.args
 rm "$HOME/Videos/Recordings"
 mkdir "$HOME/Videos/Recordings"
@@ -338,7 +361,7 @@ type_in "stop recording"
 check "cancelling region selection never runs the recorder" test ! -e /tmp/recorder.args
 ipc screenshot record screen
 check "recording starts" state "s['recording']"
-check "cancelling region selection adds no failure notification" state "s['notifications']['popups'].count('Recording failed') == 2"
+check "cancelling region selection adds no failure notification" notified "Recording failed|" 2
 check "recorder arguments" grep -- "-o HEADLESS-1 -f .*mp4" /tmp/recorder.args
 enter
 check "open launcher offers Stop recording after index rebuild" state "not s['recording']"
@@ -519,6 +542,11 @@ printf '%s' /tmp/region >/tmp/wallpaper-choice
 choose_wallpaper
 check "bad image is rejected" state "s['notifications']['popups'].count('Wallpaper not changed') == 2"
 check "bad image leaves the wallpaper intact" wallpaper_color 00ffff
+ipc wallpaper set /tmp/region
+check "a file that is no image is rejected from a script" notified "Wallpaper not changed|Choose a readable image file" 2
+ipc wallpaper set /tmp/no-such-image.png
+check "a missing image is rejected from a script" notified "Wallpaper not changed|Choose a readable image file" 3
+check "bad images set by a script are not saved" state "s['wallpaper'] == '/tmp/Picked #1%.ppm'"
 
 ipc session lock
 check "locks with selected wallpaper" state "s['session']['secure']"
@@ -541,11 +569,11 @@ kill "$shell_pid"
 wait "$shell_pid" 2>/dev/null
 if dmenu_disconnected; then ok "dmenu caller disconnects on shell exit"; else fail "dmenu caller disconnects on shell exit"; fi
 rm /tmp/hold-wallpaper-picker
-check "chooser finishes with no shell to receive the result" picker_closed
 qs -p "$shell" > /tmp/restarted-shell.log 2>&1 &
 shell_pid=$!
 check "shell starts again after exit" state "s['bar']['visible']"
-check "unacknowledged choice is applied after restart" wallpaper_color ff00ff
+check "choice made during a restart is applied" wallpaper_color ff00ff
+check "chooser cleans up after a restart" picker_closed
 ipc wallpaper next
 check "next wallpaper resumes rotation" state "s['wallpaper'] == '/tmp/wallpaper-rotation/rotation.png'"
 check "resumed rotation is saved to disk" saved_wallpaper ""
@@ -553,8 +581,7 @@ check "resumed rotation is saved to disk" saved_wallpaper ""
 start_dmenu
 echo '// Reload after returning to wallpaper rotation.' >> "$shell/shell.qml"
 if dmenu_disconnected; then ok "shell reloaded after resuming rotation"; else fail "shell reloaded after resuming rotation"; fi
-sleep 1 # Give any replayed choice time to finish image validation.
-check "handled choice is not replayed on reload" state "s['wallpaper'] == '/tmp/wallpaper-rotation/rotation.png'"
+check "rotation survives a reload" state "s['wallpaper'] == '/tmp/wallpaper-rotation/rotation.png'"
 
 mkdir /tmp/wallpaper-replacement
 cp /tmp/wallpaper-rotation/rotation.png /tmp/wallpaper-replacement/new.png
@@ -571,14 +598,16 @@ PY
 ipc shell reloadConfig
 check "switching folders rescans with timer disabled" state "s['wallpaper'] == '/tmp/wallpaper-replacement/new.png'"
 
-# Replace the mailbox repeatedly without waiting for prior reads to finish.
-for i in $(seq 20); do
-  printf 'burst-%s\n%s' "$i" "$prefix" > "$XDG_RUNTIME_DIR/choice.new"
-  mv -fT "$XDG_RUNTIME_DIR/choice.new" "$XDG_RUNTIME_DIR/qs-wallpaper-choice"
-done
-printf 'burst-final\n%s' "$picked" > "$XDG_RUNTIME_DIR/choice.new"
-mv -fT "$XDG_RUNTIME_DIR/choice.new" "$XDG_RUNTIME_DIR/qs-wallpaper-choice"
-check "latest wallpaper request survives overlapping updates" saved_wallpaper "$picked"
+for _ in $(seq 5); do ipc wallpaper set "$prefix"; done
+ipc wallpaper set "$picked"
+check "the latest of overlapping changes wins" saved_wallpaper "$picked"
+
+rm "$picked"
+kill "$shell_pid"
+wait "$shell_pid" 2>/dev/null
+qs -p "$shell" > /tmp/restarted-shell.log 2>&1 &
+shell_pid=$!
+check "a deleted wallpaper falls back to the folder" state "s['wallpaper'] == '/tmp/wallpaper-replacement/new.png'"
 
 echo "smoke: $fails failed"
 

@@ -9,7 +9,7 @@ Singleton {
     id: root
 
     // $file is the reserved output path, $2 the focused output, $3 the OCR languages.
-    // Scripts print what the notification shows; no output means cancelled or failed.
+    // Scripts print what the notification shows.
     readonly property var kinds: ({
         region: {
             saves: true,
@@ -24,15 +24,20 @@ Singleton {
         annotate: {
             saves: true,
             detached: true,
-            script: 'g=$(slurp -d) && grim -l 0 -g "$g" - | satty --filename - --output-filename "$file" --copy-command wl-copy --early-exit'
+            // Outlives the shell, so it reports its own failures.
+            script: 'report() { notify-send --app-name=shell --urgency=critical -- "Screenshot failed" "$1"; }; '
+                + 'g=$(slurp -d 2>&1) || { [ "$g" = "selection cancelled" ] || report "Could not select a region"; exit 1; }; '
+                + 'grim -l 0 -g "$g" - | satty --filename - --output-filename "$file" --copy-command wl-copy --early-exit '
+                + '|| report "Could not open the editor"'
         },
         ocr: {
             done: "Text copied",
-            script: 'g=$(slurp -d) && t=$(grim -g "$g" - | tesseract stdin stdout -l "$3" 2>/dev/null) && [ -n "$t" ] '
-                + '&& printf %s "$t" | wl-copy && printf %s "$t"'
+            script: 'g=$(slurp -d) && t=$(grim -g "$g" - | tesseract stdin stdout -l "$3") '
+                + '&& { [ -n "$t" ] || { echo "No text found" >&2; false; }; } && printf %s "$t" | wl-copy && printf %s "$t"'
         },
         pick: {
             done: "Color copied",
+            cancelled: 2, // hyprpicker's exit code for Escape
             script: 'hyprpicker -a -f hex'
         }
     })
@@ -71,6 +76,15 @@ Singleton {
                 if (spec.saves)
                     Hooks.run("screenshot", { QS_FILE: text });
             }
+        }
+        stderr: StdioCollector { id: errors }
+        onExited: code => {
+            const detail = errors.text.trim();
+            if (code === 0 || code === root.kinds[root.current].cancelled || detail === "selection cancelled")
+                return;
+            // slurp can append its cancel line to a Wayland dispatch error, too.
+            Notifs.post("Screenshot failed",
+                detail.replace(/\nselection cancelled$/, "").split("\n").pop() || "Could not take the screenshot", true);
         }
     }
 }
