@@ -1,8 +1,10 @@
 pragma Singleton
+pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "../lib/mango.mjs" as Protocol
 
 Singleton {
     id: root
@@ -13,7 +15,6 @@ Singleton {
     readonly property string focusedName: monitors.find(m => m.active)?.name ?? ""
     readonly property int tagCount: Math.max(0, ...monitors.map(m => m.tags.length))
     property var layouts: []
-    property string snapshot: ""
     property bool focusedFloating: false
 
     function monitorFor(name: string): var {
@@ -21,7 +22,7 @@ Singleton {
     }
 
     function selectTag(monitorName: string, tagId: int): void {
-        dispatch("viewcrossmon," + tagId + ",^" + monitorName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "$");
+        dispatch(Protocol.viewTag(monitorName, tagId));
     }
 
     function setLayout(name: string): void {
@@ -37,46 +38,40 @@ Singleton {
         dispatch("quit");
     }
 
-    function dispatch(args: string): void {
-        Quickshell.execDetached({
-            command: ["mmsg", "dispatch", args],
-            environment: { MANGO_INSTANCE_SIGNATURE: socketPath }
-        });
+    function dispatch(call: string): void {
+        request.createObject(root, { line: "dispatch " + call });
     }
 
-    function toMonitor(m: var): var {
-        return {
-            name: m.name,
-            active: m.active,
-            layout: m.layout_symbol,
-            tags: m.tags.map(t => ({
-                id: t.index,
-                active: t.is_active,
-                urgent: t.is_urgent,
-                occupied: t.client_count > 0
-            }))
-        };
-    }
+    // One command and its answer; Mango takes one per connection.
+    Component {
+        id: request
 
-    // Keep each monitor's tags array when unchanged, so bindings don't re-run.
-    function apply(line: string): void {
-        const next = JSON.parse(line).monitors.map(toMonitor);
-        const key = JSON.stringify(next);
-        if (key === snapshot)
-            return;
-        snapshot = key;
-        for (const m of next) {
-            const previous = monitorFor(m.name);
-            if (previous && JSON.stringify(previous.tags) === JSON.stringify(m.tags))
-                m.tags = previous.tags;
-        }
-        monitors = next;
-    }
+        Socket {
+            id: call
 
-    Process {
-        id: layoutQuery
-        stdout: StdioCollector {
-            onStreamFinished: root.layouts = JSON.parse(text).layouts
+            required property string line
+            property var answered: null
+
+            path: root.socketPath
+            connected: true
+            onConnectionStateChanged: {
+                if (call.connected) {
+                    write(call.line + "\n");
+                    flush();
+                } else {
+                    destroy();
+                }
+            }
+            parser: SplitParser {
+                onRead: text => {
+                    call.connected = false;
+                    const reply = JSON.parse(text);
+                    if (reply.error)
+                        console.warn("mango:", call.line, "failed:", reply.error);
+                    else
+                        call.answered?.(reply);
+                }
+            }
         }
     }
 
@@ -106,15 +101,12 @@ Singleton {
                 write("watch all-monitors\n");
                 flush();
                 if (root.layouts.length === 0)
-                    layoutQuery.exec({
-                        command: ["mmsg", "get", "layouts"],
-                        environment: { MANGO_INSTANCE_SIGNATURE: path }
-                    });
+                    request.createObject(root, { line: "get layouts", answered: reply => root.layouts = reply.layouts });
             }
         }
         onError: if (!connected) finder.running = true
         parser: SplitParser {
-            onRead: line => root.apply(line)
+            onRead: line => root.monitors = Protocol.monitors(line, root.monitors)
         }
     }
 

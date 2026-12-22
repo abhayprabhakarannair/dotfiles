@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Wayland
 import Shell.Search
 import qs
+import "../lib/format.mjs" as Format
 
 Singleton {
     id: root

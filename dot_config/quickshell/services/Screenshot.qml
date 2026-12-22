@@ -3,6 +3,7 @@ pragma Singleton
 import Quickshell
 import Quickshell.Io
 import qs
+import "../lib/format.mjs" as Format
 
 Singleton {
     id: root
@@ -44,9 +45,9 @@ Singleton {
             console.warn("screenshot: unknown kind", kind);
             return;
         }
-        const path = Config.screenshotDir + "/" + Qt.formatDateTime(new Date(), "yyyy-MM-dd_hh-mm-ss") + ".png";
+        const path = Config.screenshot.dir + "/" + Qt.formatDateTime(new Date(), "yyyy-MM-dd_hh-mm-ss") + ".png";
         const command = ["sh", "-c", (spec.saves ? 'mkdir -p "${1%/*}" && ' : "") + spec.script,
-            "sh", path, Mango.focusedName, Config.ocrLanguages.join("+")];
+            "sh", path, Mango.focusedName, Config.screenshot.ocrLanguages.join("+")];
         if (spec.detached) {
             Quickshell.execDetached(command);
             return;

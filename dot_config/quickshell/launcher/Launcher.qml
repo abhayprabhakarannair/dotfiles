@@ -26,7 +26,7 @@ PromptWindow {
         { name: "Annotate screenshot", glyph: Icons.annotate, keywords: ["capture", "draw", "edit", "markup"], run: () => Screenshot.take("annotate") },
         { name: "Copy text from screen", glyph: Icons.ocr, keywords: ["ocr", "read", "scan"], run: () => Screenshot.take("ocr") },
         { name: "Pick color", glyph: Icons.picker, keywords: ["colour", "eyedropper", "hex"], run: () => Screenshot.take("pick") },
-        { name: "Toggle light/dark", glyph: Icons.night, keywords: ["theme", "dawn", "night", "mode"], run: Scheme.toggle },
+        { name: "Toggle light/dark", glyph: Icons.night, keywords: ["theme", "dawn", "night", "mode"], run: Appearance.toggle },
         { name: "Next wallpaper", glyph: Icons.wallpaper, keywords: ["background", "rotate"], run: Wallpapers.next },
         ...(Recorder.recording ? [
             { name: "Stop recording", glyph: Icons.stop, keywords: ["record", "video", "screencast"], run: Recorder.stop }
@@ -43,19 +43,19 @@ PromptWindow {
         apps: {
             glyph: Icons.search,
             empty: "",
-            rows: q => Apps.search(q, Config.launcherRows),
+            rows: q => Apps.search(q, Config.launcher.rows),
             run: entry => Apps.launch(entry)
         },
         windows: {
             glyph: Icons.window,
             empty: "no other windows",
-            rows: q => Windows.search(q, Config.launcherRows),
+            rows: q => Windows.search(q, Config.launcher.rows),
             run: entry => Windows.focus(entry)
         },
         clipboard: {
             glyph: Icons.clipboard,
             empty: "clipboard history is empty",
-            rows: q => Clipboard.search(q, Config.launcherRows),
+            rows: q => Clipboard.search(q, Config.launcher.rows),
             run: entry => Clipboard.copy(entry),
             open: () => Clipboard.refresh()
         },
@@ -69,14 +69,14 @@ PromptWindow {
         emoji: {
             glyph: Icons.emoji,
             empty: "",
-            rows: q => Emoji.search(q, Config.launcherRows),
+            rows: q => Emoji.search(q, Config.launcher.rows),
             run: entry => Emoji.copy(entry),
             open: () => Emoji.load()
         },
         dmenu: {
             glyph: Icons.list,
             empty: "nothing to choose from",
-            rows: q => Dmenu.search(q, Config.launcherRows),
+            rows: q => Dmenu.search(q, Config.launcher.rows),
             run: entry => Dmenu.answer(entry)
         }
     })
@@ -284,7 +284,7 @@ PromptWindow {
             source: Clipboard.previewFor(entry)
             visible: source.toString() !== "" && status === Image.Ready
             width: column.width
-            height: Theme.cellHeight * Math.min(6, Config.launcherRows)
+            height: Theme.cellHeight * Math.min(6, Config.launcher.rows)
             sourceSize.height: height
             fillMode: Image.PreserveAspectFit
             asynchronous: true

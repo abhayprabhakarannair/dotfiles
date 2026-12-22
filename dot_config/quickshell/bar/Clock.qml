@@ -6,8 +6,8 @@ import qs.components
 Segment {
     id: root
 
-    text: Qt.formatDateTime(clock.date, Config.clockFormat)
-    tooltip: [{ text: Qt.formatDateTime(clock.date, Config.dateFormat) }]
+    text: Qt.formatDateTime(clock.date, Config.clock.format)
+    tooltip: [{ text: Qt.formatDateTime(clock.date, Config.clock.dateFormat) }]
     interactive: true
     onClicked: Popouts.toggle(root, calendar)
 

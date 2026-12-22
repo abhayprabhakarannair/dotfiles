@@ -8,16 +8,16 @@ import qs
 Singleton {
     id: root
 
-    readonly property bool rotating: Config.wallpaperDir !== ""
+    readonly property bool rotating: Config.wallpaper.dir !== ""
     // Set over IPC while not rotating; forgotten on restart.
     property string override: ""
     readonly property var current: rotating && state.path !== "" ? state.path
-        : override !== "" ? override : Config.wallpaper
+        : override !== "" ? override : Config.wallpaper.file
 
     // Listed each time, so images added to the folder join in.
     function next(): void {
         if (rotating && !lister.running)
-            lister.exec(["find", "-L", Config.wallpaperDir, "-maxdepth", "1", "-type", "f"]);
+            lister.exec(["find", "-L", Config.wallpaper.dir, "-maxdepth", "1", "-type", "f"]);
     }
 
     function set(path: string): void {
@@ -31,7 +31,7 @@ Singleton {
     // At startup, keep the saved image while it is still in the folder.
     function pick(images: var, keep: bool): void {
         if (images.length === 0) {
-            console.warn("wallpaper: no images in", Config.wallpaperDir);
+            console.warn("wallpaper: no images in", Config.wallpaper.dir);
             return;
         }
         if (keep && images.includes(state.path))
@@ -49,8 +49,8 @@ Singleton {
     onRotatingChanged: if (rotating) start()
 
     Timer {
-        interval: Config.wallpaperInterval * 1000
-        running: root.rotating && Config.wallpaperInterval > 0
+        interval: Config.wallpaper.interval * 1000
+        running: root.rotating && Config.wallpaper.interval > 0
         repeat: true
         onTriggered: root.next()
     }

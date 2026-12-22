@@ -20,7 +20,7 @@ ShellRoot {
     Component.onCompleted: Hooks.run("startup", {})
 
     readonly property var screens: Quickshell.screens.filter(screen => screen.name !== ""
-        && (Config.screenNames.length === 0 || Config.screenNames.indexOf(screen.name) !== -1))
+        && (Config.bar.screenNames.length === 0 || Config.bar.screenNames.indexOf(screen.name) !== -1))
 
     readonly property ShellScreen barScreen: screens.find(screen => screen.name === Mango.focusedName)
         ?? screens[0] ?? null
@@ -122,7 +122,7 @@ ShellRoot {
         target: "shell"
 
         function reloadTheme(): void { Scheme.reload(); }
-        function toggleTheme(): void { Scheme.toggle(); }
+        function toggleTheme(): void { Appearance.toggle(); }
         function reloadConfig(): void { Config.reload(); }
 
         function status(): string {

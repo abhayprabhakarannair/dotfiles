@@ -3,6 +3,7 @@ import Quickshell.Wayland
 import qs
 import qs.components
 import qs.services
+import "../lib/format.mjs" as Format
 
 Segment {
     readonly property Toplevel window: ToplevelManager.activeToplevel

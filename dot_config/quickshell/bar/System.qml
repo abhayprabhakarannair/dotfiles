@@ -2,6 +2,7 @@ import QtQuick
 import qs
 import qs.components
 import qs.services
+import "../lib/format.mjs" as Format
 
 Segment {
     id: root
@@ -27,7 +28,7 @@ Segment {
         : SystemUsage.processes.map(p => processLine(p)))
 
     Timer {
-        interval: Config.processInterval
+        interval: Config.system.processInterval
         running: Popouts.isOpenFor(root)
         repeat: true
         triggeredOnStart: true

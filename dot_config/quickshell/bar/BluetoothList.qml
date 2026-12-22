@@ -7,6 +7,7 @@ import Quickshell.Bluetooth as Bt
 import qs
 import qs.components
 import qs.services
+import "../lib/format.mjs" as Format
 
 Menu {
     Component.onCompleted: Bluetooth.discovering = true

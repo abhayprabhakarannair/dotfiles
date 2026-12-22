@@ -84,13 +84,13 @@ Singleton {
     }
 
     IdleMonitor {
-        timeout: Config.idleLock
+        timeout: Config.idle.lock
         enabled: timeout > 0
         onIsIdleChanged: if (isIdle) root.lock()
     }
 
     IdleMonitor {
-        timeout: Config.idleScreenOff
+        timeout: Config.idle.screenOff
         enabled: timeout > 0
         onIsIdleChanged: Mango.setScreensPowered(!isIdle)
     }

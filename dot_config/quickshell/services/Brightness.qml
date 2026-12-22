@@ -23,7 +23,7 @@ Singleton {
     property int target: -1
 
     function adjust(steps: int): void {
-        setPercent(percent + steps * Config.brightnessStep);
+        setPercent(percent + steps * Config.steps.brightness);
     }
 
     function setPercent(value: real): void {

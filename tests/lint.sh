@@ -4,6 +4,26 @@ ok "chezmoi apply"
 
 if out=$(mango -c "$HOME/.config/mango/config.conf" -p 2>&1) && [ -z "$out" ]; then ok "mango config"; else fail "mango config" "$out"; fi
 
+# Quickshell's own types confuse qmllint in a few known ways; anything else is ours.
+known="qs::io::JsonObject|PanelWindow is not creatable|[mM]argins|QQuickItem|QObject|formatDateTime|QJSPrimitiveValue|QVariantHash|NetworkDevice|not declared as singleton|confusing-expression|id-shadows-member"
+qs=/tmp/modules/qs
+mkdir -p /tmp/modules
+cp -r "$shell" $qs
+cd $qs || exit 1
+find . -type d | while read -r dir; do
+  {
+    echo "module qs$(echo "${dir#.}" | tr / .)"
+    for f in "$dir"/[A-Z]*.qml; do
+      [ -e "$f" ] || continue
+      grep -q "^pragma Singleton" "$f" && printf "singleton "
+      echo "$(basename "$f" .qml) 1.0 $(basename "$f")"
+    done
+  } > "$dir/qmldir"
+done
+/usr/lib64/qt6/bin/qmllint -I /tmp/modules -I /usr/lib64/qt6/qml $(find . -name "*.qml") > /tmp/qmllint 2>&1
+grep -E "^(Warning|Error)" /tmp/qmllint | grep -vE "$known" > /tmp/ours
+if [ ! -s /tmp/qmllint ]; then fail "qmllint" "printed nothing"; elif [ -s /tmp/ours ]; then fail "qmllint" "$(cat /tmp/ours)"; else ok "qmllint"; fi
+
 for f in /src/tests/run /src/tests/*.sh /src/dot_local/bin/* /src/*.sh; do
   if bash -n "$f"; then ok "syntax ${f#/src/}"; else fail "syntax ${f#/src/}"; fi
 done

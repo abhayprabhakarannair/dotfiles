@@ -44,7 +44,6 @@ Singleton {
     readonly property string microphone: "\u{f036c}"
 
     readonly property string music: "\u{f075a}"
-    readonly property string play: "\u{f040a}"
     readonly property string pause: "\u{f03e4}"
 
     readonly property var profileGlyphs: ({

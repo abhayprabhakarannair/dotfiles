@@ -5,6 +5,8 @@ import Quickshell
 import Quickshell.Io
 import Shell.Search
 import qs
+import "../lib/clipboard.mjs" as Cliphist
+import "../lib/format.mjs" as Format
 
 Singleton {
     id: root
@@ -30,21 +32,6 @@ Singleton {
         for (let i = 0; i < pins.items.length; i++)
             boosts["pin:" + i] = 1000;
         return searchIndex.rank(query, limit, boosts);
-    }
-
-    // cliphist shows images as "[[ binary data 72 KiB png 709x734 ]]".
-    function entryFor(line: string): var {
-        const tab = line.indexOf("\t");
-        const entry = { id: line.slice(0, tab), name: line.slice(tab + 1) };
-        const image = entry.name.match(/^\[\[ binary data (.+) (\w+) (\d+)x(\d+) \]\]$/);
-        if (image) {
-            entry.image = true;
-            entry.ext = image[2];
-            entry.name = "image " + image[3] + "×" + image[4];
-            entry.detail = image[1];
-            entry.glyph = Icons.image;
-        }
-        return entry;
     }
 
     function rebuild(): void {
@@ -114,7 +101,8 @@ Singleton {
         id: lister
         stdout: StdioCollector {
             onStreamFinished: {
-                root.history = text.split("\n").filter(line => line.length > 0).map(line => root.entryFor(line));
+                root.history = Cliphist.entries(text)
+                    .map(entry => entry.image ? Object.assign({ glyph: Icons.image }, entry) : entry);
                 root.rebuild();
             }
         }

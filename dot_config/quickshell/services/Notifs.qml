@@ -1,4 +1,5 @@
 pragma Singleton
+pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
@@ -45,12 +46,12 @@ Singleton {
     function popupDuration(n: var): int {
         if (n.urgency === NotificationUrgency.Critical || n.expireTimeout === 0)
             return 0;
-        return n.expireTimeout > 0 ? n.expireTimeout : Config.notificationTimeout;
+        return n.expireTimeout > 0 ? n.expireTimeout : Config.notifications.timeout;
     }
 
     // Senders may pick their own sound (sound-file) or ask for none (suppress-sound).
     function chime(n: var): void {
-        const file = n.hints["sound-file"] || Config.notificationSound;
+        const file = n.hints["sound-file"] || Config.notifications.sound;
         if (held(n) || n.hints["suppress-sound"] || !file)
             return;
         Quickshell.execDetached(["pw-play", file]);
@@ -60,8 +61,8 @@ Singleton {
         if (held(n))
             return;
         const stack = [n].concat(popups.filter(p => p !== n));
-        popups = stack.slice(0, Config.notificationMaxPopups);
-        for (const old of stack.slice(Config.notificationMaxPopups))
+        popups = stack.slice(0, Config.notifications.maxPopups);
+        for (const old of stack.slice(Config.notifications.maxPopups))
             hidePopup(old);
     }
 
@@ -99,12 +100,13 @@ Singleton {
         }
 
         Timer {
+            id: expiry
             required property Notification modelData
-            readonly property string content: modelData.summary + modelData.body
-            interval: root.popupDuration(modelData)
+            readonly property string content: expiry.modelData.summary + expiry.modelData.body
+            interval: root.popupDuration(expiry.modelData)
             running: interval > 0
             onContentChanged: if (interval > 0) restart()
-            onTriggered: root.hidePopup(modelData)
+            onTriggered: root.hidePopup(expiry.modelData)
         }
     }
 }

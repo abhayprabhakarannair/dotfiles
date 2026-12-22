@@ -5,12 +5,13 @@ import Quickshell.Services.SystemTray
 import qs
 import qs.components
 import qs.services
+import "../lib/format.mjs" as Format
 
 RowLayout {
     spacing: Theme.gutter
 
     NowPlaying {
-        visible: Config.showMedia && Media.player !== null
+        visible: Media.player !== null
     }
 
     Segment {
@@ -29,7 +30,7 @@ RowLayout {
     }
 
     Segment {
-        visible: Config.showPrivacy && Privacy.active
+        visible: Privacy.active
         text: [Privacy.mic.length > 0 ? Icons.microphone : "",
             Privacy.screen.length > 0 ? Icons.screenShare : "",
             Privacy.camera.length > 0 ? Icons.camera : ""].filter(Boolean).join(" ")
@@ -39,32 +40,29 @@ RowLayout {
             .map(([kind, apps]) => ({ prefix: kind, text: "  " + apps.join(", ") }))
     }
 
-    Notifications {
-        visible: Config.showNotifications
-    }
+    Notifications {}
 
     Segment {
-        visible: Config.showKeepAwake
         text: Session.keepAwake ? Icons.awake : Icons.awakeOff
         textColor: Session.keepAwake ? Theme.accent : Theme.muted
         tooltip: [{ text: Session.keepAwake ? "keeping awake"
-            : Config.idleLock > 0 ? "locks after " + Math.round(Config.idleLock / 60) + " min idle"
+            : Config.idle.lock > 0 ? "locks after " + Math.round(Config.idle.lock / 60) + " min idle"
             : "no idle lock" }]
         interactive: true
         onClicked: Session.keepAwake = !Session.keepAwake
     }
 
     Segment {
-        text: Scheme.dark ? Icons.night : Icons.sunny
+        text: Appearance.dark ? Icons.night : Icons.sunny
         textColor: Theme.accent
-        tooltip: [{ text: Scheme.dark ? "dark" : "light" }, { text: "click to switch", muted: true }]
+        tooltip: [{ text: Appearance.dark ? "dark" : "light" }, { text: "click to switch", muted: true }]
         interactive: true
-        onClicked: Scheme.toggle()
+        onClicked: Appearance.toggle()
     }
 
     Segment {
         id: bluetooth
-        visible: Config.showBluetooth
+        visible: Bluetooth.adapter !== null
         text: !Bluetooth.powered ? Icons.bluetoothOff
             : Bluetooth.connected.length > 0 ? Icons.bluetoothConnected : Icons.bluetooth
         textColor: Bluetooth.connected.length > 0 ? Theme.accent : Theme.muted
@@ -83,7 +81,7 @@ RowLayout {
     }
 
     Segment {
-        visible: Config.showBrightness
+        visible: Brightness.device !== ""
         text: Icons.brightness(Brightness.percent)
         textColor: Theme.muted
         scrollable: true
@@ -92,7 +90,6 @@ RowLayout {
 
     Segment {
         id: network
-        visible: Config.showNetwork
         text: Network.wifi ? Icons.wifi(Network.signal) : Network.wired ? Icons.ethernet : Icons.networkOff
         textColor: Network.wifi || Network.wired ? Theme.muted : Theme.warning
         tooltip: [
@@ -112,7 +109,6 @@ RowLayout {
 
     Segment {
         id: volume
-        visible: Config.showAudio
         text: Icons.volume(Audio.percent, Audio.muted)
         textColor: Audio.muted ? Theme.muted : Theme.foreground
         interactive: true
@@ -128,13 +124,11 @@ RowLayout {
         }
     }
 
-    System {
-        visible: Config.showSystem
-    }
+    System {}
 
     Segment {
         id: battery
-        visible: Config.showBattery
+        visible: Battery.present
         text: Icons.battery(Battery.percent, Battery.charging)
         textColor: Battery.level === Battery.Critical ? Theme.critical
             : Battery.level === Battery.Warning ? Theme.warning : Theme.muted
@@ -153,6 +147,6 @@ RowLayout {
     }
 
     Tray {
-        visible: Config.showTray && SystemTray.items.values.length > 0
+        visible: SystemTray.items.values.length > 0
     }
 }

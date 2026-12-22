@@ -7,6 +7,7 @@ import Quickshell.Services.Notifications
 import qs
 import qs.components
 import qs.services
+import "../lib/format.mjs" as Format
 
 PanelWindow {
     id: root

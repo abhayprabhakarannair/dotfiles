@@ -37,7 +37,7 @@ PanelWindow {
 
     Timer {
         id: hideDelay
-        interval: Config.osdTimeout
+        interval: Config.osd.timeout
         onTriggered: {
             if (track.active)
                 restart();
