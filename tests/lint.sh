@@ -66,8 +66,9 @@ while read -r cmd; do
   grep -rqwF -- "$cmd" "$HOME/.config" "$HOME/.local" /src/run_onchange_after_desktop.sh || fail "commands.txt" "$cmd is listed but unused"
 done < /src/tests/commands.txt
 
-# Every program mango starts has to be on the list the os image is checked against.
+# Every program mango starts has to be on the list the os image is checked against, or in this repo.
 sed -nE 's/^(bind[a-z]*=[^,]*,[^,]*,spawn,|exec(_once)?=)([^ ]+).*/\3/p' "$HOME/.config/mango/config.conf" | sed 's/^\$qs$/qs/' | sort -u | while read -r cmd; do
+  case $cmd in '~/'*) [ -x "$HOME/${cmd#'~/'}" ] || echo "$cmd"; continue ;; esac
   grep -qx -- "$cmd" /src/tests/commands.txt || echo "$cmd"
 done > /tmp/unlisted
 if [ -s /tmp/unlisted ]; then fail "mango commands listed" "$(tr '\n' ' ' < /tmp/unlisted)"; else ok "mango commands listed"; fi

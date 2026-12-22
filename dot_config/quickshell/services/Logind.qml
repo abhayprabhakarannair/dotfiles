@@ -10,6 +10,8 @@ Singleton {
     property bool inhibitSleep: false
     property bool lockedHint: false
     property string session: ""
+    // Whether logind has told us what an earlier shell left behind.
+    property bool hintRead: false
 
     readonly property string service: "org.freedesktop.login1"
     readonly property string path: "/org/freedesktop/login1"
@@ -37,7 +39,7 @@ Singleton {
     }
 
     function sendHint(): void {
-        if (session === "" || hint.running || (hint.sentSession === session && hint.sent === lockedHint))
+        if (!hintRead || hint.running || (hint.sentSession === session && hint.sent === lockedHint))
             return;
         hint.targetSession = session;
         hint.targetLocked = lockedHint;
@@ -46,7 +48,8 @@ Singleton {
 
     onInhibitSleepChanged: inhibitor.running = inhibitSleep
     onLockedHintChanged: sendHint()
-    onSessionChanged: sendHint()
+    onSessionChanged: hintReader.running = true
+    onHintReadChanged: sendHint()
 
     Process {
         id: monitor
@@ -63,6 +66,21 @@ Singleton {
         running: true
         stdout: StdioCollector {
             onStreamFinished: if (text !== "") root.session = JSON.parse(text).data[0]
+        }
+    }
+
+    // Mango stays locked when the shell crashes, so its replacement has to lock again.
+    Process {
+        id: hintReader
+        command: ["busctl", "--system", "--json=short", "get-property", root.service, root.session, root.service + ".Session", "LockedHint"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (text === "")
+                    return;
+                if (JSON.parse(text).data)
+                    root.lockRequested();
+                root.hintRead = true;
+            }
         }
     }
 
@@ -101,11 +119,13 @@ Singleton {
     Timer {
         interval: 1000
         repeat: true
-        running: !monitor.running || root.session === "" || inhibitor.running !== root.inhibitSleep
+        running: !monitor.running || !root.hintRead || inhibitor.running !== root.inhibitSleep
         onTriggered: {
             monitor.running = true;
             if (root.session === "")
                 finder.running = true;
+            else if (!root.hintRead)
+                hintReader.running = true;
             inhibitor.running = root.inhibitSleep;
         }
     }

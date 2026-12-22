@@ -310,6 +310,13 @@ shot lock
 type_in "letmein"
 enter
 check "password unlocks" state "not s['session']['locked'] and not s['session']['secure']"
+ipc session lock
+check "locks for a fast retry" state "s['session']['secure']"
+type_in "nope"
+wtype -s 300 -k Return -s 200 "letmein" -s 100 -k Return -s 200
+check "a retry during the check waits" state "s['session']['locked'] and s['session']['failure'] == 'wrong password'"
+enter
+check "the waiting password was kept" state "not s['session']['locked'] and not s['session']['secure']"
 
 check "sleep waits for the lock screen" holds_sleep "inhibit sleep delay"
 check "unlocked hint" hint False
@@ -380,6 +387,19 @@ check "password unlocks without a reader" state "not s['session']['locked']"
 quiet='org\.(bluez|freedesktop\.UPower)|quickshell\.(network|bluetooth|service\.(upower|powerprofiles|pipewire|polkit|sni|mpris))|File does not exist|qt\.qpa\.wayland\.textinput|qt\.qpa\.wayland.*wl_keyboard\.leave|host portal'
 sed 's/\x1b\[[0-9;]*m//g' /tmp/shell.log | grep -E 'WARN|ERROR' | grep -vE "$quiet" > /tmp/unexpected
 if [ -s /tmp/unexpected ]; then fail "clean shell log" "$(sort -u /tmp/unexpected | head -8)"; else ok "clean shell log"; fi
+
+# Mango stays locked when its lock client dies, so the relaunched shell has to lock again.
+ipc session lock
+check "locks before the crash" state "s['session']['secure']"
+check "logind knows before the crash" hint True
+kill -SEGV "$shell_pid"
+check "locks again after a crash" state "s['session']['secure']"
+check "the crash relaunched the shell" grep -q "Quickshell has been restarted" /tmp/shell.log
+check "logind still says locked" hint True
+type_in "letmein"
+enter
+check "unlocks after a crash" state "not s['session']['locked']"
+check "lock hint cleared after a crash" hint False
 
 start_wallpaper_picker() {
   rm -f /tmp/wallpaper-picker-started
