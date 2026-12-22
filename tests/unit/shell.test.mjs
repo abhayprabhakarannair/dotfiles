@@ -12,6 +12,7 @@ const tags = await lib("tags");
 const clipboard = await lib("clipboard");
 const emoji = await lib("emoji");
 const system = await lib("system");
+const tray = await lib("tray");
 
 test("format", () => {
     assert.equal(format.oneLine("a\r\n\tb"), "a b");
@@ -25,6 +26,14 @@ test("format", () => {
     assert.equal(format.elapsed(0, new Date(3_725_000)), "1:02:05");
     assert.equal(format.elapsed(5000, new Date(0)), "0:00");
     assert.equal(format.duration(3 * 3600 + 5 * 60), "3h 05m");
+});
+
+test("tray: only entries that open the app itself count", () => {
+    const names = ["Discord", "", undefined];
+    for (const text of ["Open", " show ", "Restore Window", "Show main window", "Open Discord"])
+        assert.equal(tray.opensApp(text, names), true, text);
+    for (const text of ["Open log folder", "Show notifications", "Open Settings…", "Reopen", "Opened", "Quit", ""])
+        assert.equal(tray.opensApp(text, names), false, text);
 });
 
 const report = (active, clients = 0) => JSON.stringify({

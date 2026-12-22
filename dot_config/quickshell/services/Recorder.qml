@@ -88,13 +88,15 @@ Singleton {
         onExited: code => {
             const was = root.recording;
             root.started = 0;
+            // Pairs with recordingStarted even on failure, when the file may be missing.
+            if (was)
+                Hooks.run("recordingStopped", { QS_FILE: root.file, QS_STATUS: code });
             if (code !== 0) {
                 if (was)
                     Quickshell.execDetached(["sh", "-c", '[ -s "$1" ] || rm -f -- "$1"', "sh", root.file]);
                 root.failed(errors.text.trim().split("\n").pop() ?? "");
             } else if (was) {
                 Notifs.post("Recording saved", root.file, false);
-                Hooks.run("recordingStopped", { QS_FILE: root.file });
             }
         }
     }

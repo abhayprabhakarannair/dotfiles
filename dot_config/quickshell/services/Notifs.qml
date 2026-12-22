@@ -12,7 +12,7 @@ Singleton {
     readonly property int count: server.trackedNotifications.values.length
     readonly property var list: server.trackedNotifications.values.slice().reverse()
     property list<QtObject> popups: []
-    property bool dnd: false
+    property alias dnd: state.dnd
 
     function clear(): void {
         for (const n of server.trackedNotifications.values.slice())
@@ -35,7 +35,7 @@ Singleton {
     function toggleDnd(): void {
         dnd = !dnd;
         if (dnd)
-            for (const n of popups.slice())
+            for (const n of popups.filter(held))
                 hidePopup(n);
     }
 
@@ -76,6 +76,12 @@ Singleton {
         popups = popups.filter(p => p !== n);
     }
 
+    PersistentProperties {
+        id: state
+        reloadableId: "notifications"
+        property bool dnd: false
+    }
+
     NotificationServer {
         id: server
         bodySupported: true
@@ -83,14 +89,18 @@ Singleton {
         keepOnReload: true
         extraHints: ["sound"]
         onNotification: n => {
-            root.chime(n);
-            if (n.transient && root.held(n))
+            // A reload hands every kept notification back; those were already announced.
+            const announce = !n.lastGeneration;
+            if (announce)
+                root.chime(n);
+            if (n.transient && (!announce || root.held(n)))
                 return;
             n.tracked = true;
             n.closed.connect(() => root.removePopup(n));
             n.summaryChanged.connect(() => root.show(n));
             n.bodyChanged.connect(() => root.show(n));
-            root.show(n);
+            if (announce)
+                root.show(n);
         }
     }
 
