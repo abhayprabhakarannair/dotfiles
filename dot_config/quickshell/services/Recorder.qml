@@ -54,14 +54,16 @@ Singleton {
         stdout: StdioCollector { id: geometry }
         stderr: StdioCollector { id: selectorErrors }
         onExited: code => {
-            if (code === 0) {
-                root.record(["-g", geometry.text.trim()]);
+            const region = geometry.text.trim();
+            if (code === 0 && region) {
+                root.record(["-g", region]);
                 return;
             }
-            // slurp uses the same exit code for Escape and setup errors.
-            const detail = selectorErrors.text.trim().split("\n").pop();
-            if (detail !== "selection cancelled")
-                root.failed(detail || "Could not select a region");
+            // slurp can append this line to a Wayland dispatch error, too.
+            const detail = selectorErrors.text.trim();
+            const cancelled = "selection cancelled";
+            if (code !== 1 || detail !== cancelled)
+                root.failed(detail.replace(/\nselection cancelled$/, "").trim() || "Could not select a region");
         }
     }
 
