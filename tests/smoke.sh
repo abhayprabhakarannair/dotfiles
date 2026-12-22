@@ -91,6 +91,22 @@ check "mango state" state "s['mango']['tagCount'] == 9 and s['mango']['focused']
 check "mango layouts" state "'scroller' in s['mango']['layouts']"
 check "bar content fits" state "s['bar']['contentFits']"
 
+tag_is() { state "[t['id'] for t in s['mango']['monitors'][0]['tags'] if t['active']] == [$1]"; }
+mango_says() { python3 -c 'import os, socket, sys
+s = socket.socket(socket.AF_UNIX)
+s.connect(os.environ["MANGO_INSTANCE_SIGNATURE"])
+s.sendall((sys.argv[1] + "\n").encode())
+print(s.makefile().readline())' "$1"; }
+mango_says "dispatch view,2" >/dev/null
+check "tags follow mango" tag_is 2
+if [ "$COMPOSITOR" = sway ]; then
+  mango_says "test drop" >/dev/null
+  mango_says "dispatch view,3" >/dev/null
+  check "tags follow mango after a dropped connection" tag_is 3
+fi
+mango_says "dispatch view,1" >/dev/null
+check "tags follow mango back" tag_is 1
+
 # Exercise the popout's parser in Qt's JS engine rather than Node.
 cp -r "$shell" /tmp/process-probe
 cat >/tmp/process-probe/probe.qml <<'QML'
@@ -116,6 +132,49 @@ check "process popout samples in Qt" grep -q "process sample received" /tmp/proc
 kill "$probe_pid" 2>/dev/null
 wait "$probe_pid" 2>/dev/null
 
+# The window launcher has to find windows opened and renamed before and while it is open.
+cat >/tmp/process-probe/windows.qml <<'QML'
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Quickshell.Wayland
+
+ShellRoot {
+    FloatingWindow { id: first; title: "alpha probe" }
+    FloatingWindow { title: "beta probe" }
+    IpcHandler {
+        target: "probe"
+        function rename(title: string): void { first.title = title; }
+        function active(): string { return ToplevelManager.activeToplevel?.title ?? ""; }
+    }
+}
+QML
+qs -p /tmp/process-probe/windows.qml > /tmp/windows-probe.log 2>&1 &
+probe_pid=$!
+probe() { qs -p /tmp/process-probe/windows.qml ipc call probe "$@"; }
+active_window() { probe active | grep -qx "$1"; }
+check "probe windows open" active_window ".* probe"
+ipc launcher windows
+type_in "beta"
+enter
+check "window launcher focuses a window" active_window "beta probe"
+ipc launcher windows
+sleep 0.5
+probe rename "gamma probe"
+type_in "gamma"
+enter
+check "window launcher follows a rename while open" active_window "gamma probe"
+probe rename "delta probe"
+ipc launcher windows
+type_in "beta"
+enter
+check "window launcher switches back" active_window "beta probe"
+ipc launcher windows
+type_in "delta"
+enter
+check "window launcher knows a rename from while it was closed" active_window "delta probe"
+kill "$probe_pid" 2>/dev/null
+wait "$probe_pid" 2>/dev/null
 shot bar-dark
 ipc bar controls
 check "controls open" state "s['bar']['popout']['open']"
@@ -383,8 +442,8 @@ type_in "letmein"
 enter
 check "password unlocks without a reader" state "not s['session']['locked']"
 
-# Expected without hardware, a login session or saved state.
-quiet='org\.(bluez|freedesktop\.UPower)|quickshell\.(network|bluetooth|service\.(upower|powerprofiles|pipewire|polkit|sni|mpris))|File does not exist|qt\.qpa\.wayland\.textinput|qt\.qpa\.wayland.*wl_keyboard\.leave|host portal'
+# Expected without hardware, a login session or saved state, or from "test drop".
+quiet='Socket error for Watch.*PeerClosedError|org\.(bluez|freedesktop\.UPower)|quickshell\.(network|bluetooth|service\.(upower|powerprofiles|pipewire|polkit|sni|mpris))|File does not exist|qt\.qpa\.wayland\.textinput|qt\.qpa\.wayland.*wl_keyboard\.leave|host portal'
 sed 's/\x1b\[[0-9;]*m//g' /tmp/shell.log | grep -E 'WARN|ERROR' | grep -vE "$quiet" > /tmp/unexpected
 if [ -s /tmp/unexpected ]; then fail "clean shell log" "$(sort -u /tmp/unexpected | head -8)"; else ok "clean shell log"; fi
 

@@ -24,6 +24,11 @@ def serve(conn):  # like mango, hangs up after answering anything but a watch
         if line == "watch all-monitors":
             watchers.append(conn)
             send(conn, monitors())
+        elif line == "test drop":  # what mango does to a watcher it can't write to
+            for w in watchers:
+                w.shutdown(socket.SHUT_RDWR)
+            watchers.clear()
+            break
         elif line == "watch focusing-client":
             send(conn, {"is_floating": False})
         elif line == "get layouts":

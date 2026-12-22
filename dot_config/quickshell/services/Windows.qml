@@ -19,9 +19,13 @@ Singleton {
         const all = ToplevelManager.toplevels.values;
         return recent.filter(t => all.includes(t)).concat(all.filter(t => !recent.includes(t)));
     }
-    readonly property var signature: ordered.map(t => t.title + "\u0000" + t.appId)
+    // Titles change all the time, so they are only indexed while the launcher lists windows.
+    property bool listed: false
+    readonly property var signature: listed ? ordered.map(t => t.title + "\u0000" + t.appId) : []
 
     function rebuild(): void {
+        if (!listed)
+            return;
         index.clear();
         const active = ToplevelManager.activeToplevel;
         for (const toplevel of root.ordered) {
@@ -39,7 +43,6 @@ Singleton {
         root.revision++;
     }
 
-    Component.onCompleted: rebuild()
     onSignatureChanged: rebuild()
 
     function search(query: string, limit: int): var {

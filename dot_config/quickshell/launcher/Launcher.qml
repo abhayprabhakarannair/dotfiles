@@ -93,6 +93,12 @@ PromptWindow {
         value: root.activeMode === "calc" ? root.activeQuery : ""
     }
 
+    Binding {
+        target: Windows
+        property: "listed"
+        value: root.visible && root.mode === "windows"
+    }
+
     Connections {
         target: Dmenu
 

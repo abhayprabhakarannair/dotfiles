@@ -49,6 +49,8 @@ Segment {
 
         Menu {
             width: Theme.controlsWidth
+            Component.onCompleted: Mango.floatingViewers++
+            Component.onDestruction: Mango.floatingViewers--
 
             MenuRow {
                 Layout.fillWidth: true
