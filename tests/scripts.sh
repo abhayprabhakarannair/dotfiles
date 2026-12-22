@@ -56,6 +56,14 @@ echo 'a259 | dev | Up' > /tmp/boxes
 echo "additional_packages='curl'" > $ini
 if dev-add jq >/dev/null 2>&1; then fail "dev-add with an ini it can't read"; else ok "dev-add refuses an ini it can't read"; fi
 
+# The settings script has to fail when nothing was saved, or chezmoi never runs it again.
+settings=/src/run_onchange_after_settings.sh
+saved_theme() { [ "$(gsettings get org.gnome.desktop.interface cursor-theme)" = "'Bibata-Modern-Classic'" ]; }
+export -f saved_theme
+if env -u DBUS_SESSION_BUS_ADDRESS sh $settings 2>/dev/null; then fail "settings need a session bus"; else ok "settings need a session bus"; fi
+if GSETTINGS_BACKEND=memory dbus-run-session -- sh $settings 2>/dev/null; then fail "unsaved settings are noticed"; else ok "unsaved settings are noticed"; fi
+if dbus-run-session -- bash -c "sh $settings && saved_theme" 2>/dev/null; then ok "settings are saved"; else fail "settings are saved"; fi
+
 # cc-mold: asks for mold only where there is one.
 stub cc 'echo "$*"'
 rm -f /tmp/stub/mold

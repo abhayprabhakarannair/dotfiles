@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Usage: tests/run [lint|unit|scripts|smoke]...
+# Usage: tests/run [--fresh] [lint|unit|scripts|smoke]...
+#        --fresh rebuilds the image with today's packages instead of the cached ones
 #        IMAGE=<os image> tests/run image    checks an os image has every program and plugin the config uses
 #        IMAGE=<os image> tests/run chooser  tests that image's real Ghostty and Yazi
 set -euo pipefail
@@ -9,14 +10,24 @@ podman() {
   if type -P podman >/dev/null; then command podman "$@"; else distrobox-host-exec podman "$@"; fi
 }
 
+build=()
+if [ "${1:-}" = --fresh ]; then
+  build=(--pull=always --no-cache)
+  shift
+fi
+
 image=${IMAGE:-}
+if [ -n "$image" ] && [ ${#build[@]} -gt 0 ]; then
+  echo "--fresh rebuilds the test image, so it can't be used with IMAGE" >&2
+  exit 2
+fi
 if [[ " $* " == *" chooser "* ]] && [ -z "$image" ]; then
   echo "chooser requires IMAGE=<os image>" >&2
   exit 2
 fi
 if [ -z "$image" ]; then
   image=dotfiles-test
-  if ! log=$(podman build -t "$image" -f "$root/tests/Containerfile" "$root/tests" 2>&1); then
+  if ! log=$(podman build "${build[@]}" -t "$image" -f "$root/tests/Containerfile" "$root/tests" 2>&1); then
     tail -30 <<<"$log"
     exit 1
   fi
