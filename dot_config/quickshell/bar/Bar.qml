@@ -158,11 +158,6 @@ PanelWindow {
             }
         }
 
-        IdleInhibitor {
-            window: root
-            enabled: Session.keepAwake
-        }
-
         Popout {
             id: popout
             anchors.fill: parent
