@@ -13,23 +13,7 @@ Item {
     readonly property real barBottom: Theme.snap(Theme.barHeight, dpr)
 
     component Edge: Rectangle {
-        color: Theme.accent
-    }
-
-    Edge {
-        width: root.barRight
-        height: root.line
-    }
-
-    Edge {
-        width: root.line
-        height: root.barBottom
-    }
-
-    Edge {
-        x: root.barRight - root.line
-        width: root.line
-        height: root.barBottom
+        color: Theme.border
     }
 
     Edge {

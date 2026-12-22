@@ -14,10 +14,15 @@ Singleton {
     readonly property alias motion: adapter.motion
 
     component Palette: JsonObject {
+        property color desktop
         property color background
+        property color hover
+        property color border
         property color foreground
         property color muted
         property color accent
+        property color fair
+        property color bad
         property color warning
         property color critical
     }

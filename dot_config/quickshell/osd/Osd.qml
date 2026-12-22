@@ -19,14 +19,9 @@ PanelWindow {
 
     anchors {
         top: true
-        left: true
-        right: true
     }
-    margins {
-        top: Theme.gutter
-        left: Theme.barSideMargin(screen)
-        right: Theme.barSideMargin(screen)
-    }
+    margins.top: Theme.gutter
+    implicitWidth: Theme.osdWidth
     implicitHeight: box.implicitHeight
     exclusiveZone: 0
     focusable: false
@@ -63,11 +58,12 @@ PanelWindow {
         dy: -4
         padding: 0
 
-        Slider {
+        LevelRow {
             id: track
-            x: Theme.inset - Theme.borderWidth
-            width: parent.width - x * 2
-            height: Theme.inset * 2 + Theme.sliderThickness - Theme.borderWidth * 2
+            width: parent.width
+            readonly property bool audio: root.source === Audio
+            glyph: audio ? Icons.volume(percent, muted) : Icons.brightness(percent)
+            levelColor: audio ? Theme.loudness(percent, muted) : Theme.foreground
             percent: root.source.percent
             muted: root.source.muted
             onMoved: value => root.source.setPercent(value)

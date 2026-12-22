@@ -12,7 +12,7 @@ PanelWindow {
     }
     exclusionMode: ExclusionMode.Ignore
     focusable: false
-    color: Theme.background
+    color: Theme.desktop
     WlrLayershell.layer: WlrLayer.Background
     WlrLayershell.namespace: "shell-wallpaper"
 

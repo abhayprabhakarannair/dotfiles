@@ -41,9 +41,9 @@ PanelWindow {
         id: card
         anchors.horizontalCenter: parent.horizontalCenter
         y: root.belowBar
-            ? Theme.gutter * 2 + Theme.barHeight
+            ? Theme.gutter + Theme.barHeight
             : Math.min(Math.round(parent.height * 0.22), parent.height - height - Theme.gutter)
-        width: Math.min(Theme.barMaxWidth, parent.width - Theme.gutter * 2)
+        width: Math.min(Theme.promptWidth, parent.width - Theme.gutter * 2)
         shown: root.shown
         dy: root.belowBar ? -Theme.gutter : Theme.travel
     }

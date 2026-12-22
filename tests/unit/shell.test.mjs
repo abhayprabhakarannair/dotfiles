@@ -115,7 +115,8 @@ test("mango borders match the shell's palette", () => {
     for (const mode of ["dark", "light"]) {
         const conf = Object.fromEntries(read(`mango/themes/${mode}.conf`).trim().split("\n").map(l => l.split("=")));
         const as = colour => "0x" + theme[mode][colour].slice(1) + "ff";
-        assert.equal(conf.root_color, as("background"), mode);
+        assert.equal(conf.root_color, as("desktop"), mode);
+        assert.equal(conf.border_color, as("border"), mode);
         assert.equal(conf.focus_color, as("accent"), mode);
         assert.equal(conf.urgent_color, as("critical"), mode);
         assert.deepEqual(Object.keys(theme.dark), Object.keys(theme.light));
@@ -146,4 +147,40 @@ test("every setting the shell reads is declared", () => {
     for (const [name, value] of Object.entries(settings))
         for (const key of Object.keys(value))
             assert.ok(declared.has(`${name}.${key}`), `config.json: ${name}.${key}`);
+});
+
+test("ghostty and neovim use the shell's palette", () => {
+    const theme = JSON.parse(read("quickshell/theme.json"));
+    const lua = read("nvim/colors/grey.lua");
+    for (const mode of ["dark", "light"]) {
+        const ghostty = read(`ghostty/themes/grey-${mode}`);
+        const nvim = lua.match(new RegExp(`${mode} = \\{(.*?)\\}`, "s"))[1];
+        const palette = theme[mode];
+        for (const [key, colour] of [["background", "background"], ["foreground", "foreground"], ["cursor-color", "accent"]])
+            assert.ok(ghostty.includes(`\n${key} = ${palette[colour]}`) || ghostty.startsWith(`${key} = ${palette[colour]}`), `${mode} ghostty ${key}`);
+        for (const [key, colour] of [["bg", "background"], ["fg", "foreground"], ["line", "hover"], ["border", "border"], ["dim", "muted"], ["error", "critical"], ["warn", "warning"]])
+            assert.ok(nvim.includes(` ${key} = "${palette[colour]}"`), `${mode} nvim ${key}`);
+    }
+});
+
+test("text is readable on every background", () => {
+    const luminance = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
+        .map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+        .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+    const contrast = (a, b) => {
+        const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+        return (high + 0.05) / (low + 0.05);
+    };
+    const lua = read("nvim/colors/grey.lua");
+    const theme = JSON.parse(read("quickshell/theme.json"));
+    for (const mode of ["dark", "light"]) {
+        for (const level of ["fair", "bad"])
+            for (const back of ["background", "hover"])
+                assert.ok(contrast(theme[mode][level], theme[mode][back]) >= 4.5, `${mode} ${level} on ${back}`);
+        const colours = Object.fromEntries([...lua.match(new RegExp(`${mode} = \\{(.*?)\\}`, "s"))[1]
+            .matchAll(/(\w+) = "(#\w+)"/g)].map(m => [m[1], m[2]]));
+        for (const text of ["dim", "fg", "op", "keyword", "func", "type", "field", "param", "string", "number", "error", "warn", "ok"])
+            for (const back of ["bg", "line", "added", "removed"])
+                assert.ok(contrast(colours[text], colours[back]) >= 4.5, `${mode} ${text} on ${back}`);
+    }
 });

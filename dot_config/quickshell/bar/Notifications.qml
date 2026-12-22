@@ -12,8 +12,10 @@ import "../lib/format.mjs" as Format
 Segment {
     id: root
 
-    text: Notifs.dnd ? Icons.bellOff : Notifs.count > 0 ? Icons.bellUnread : Icons.bell
-    textColor: Notifs.count > 0 && !Notifs.dnd ? Theme.accent : Theme.muted
+    visible: Notifs.count > 0 || Notifs.dnd
+    glyph: Notifs.dnd ? Icons.bellOff : Icons.bell
+    text: Notifs.count > 0 ? Notifs.count : ""
+    textColor: Notifs.dnd ? Theme.muted : Theme.foreground
     interactive: true
     rightClickable: true
     onClicked: if (Notifs.count > 0) Popouts.toggle(root, list)

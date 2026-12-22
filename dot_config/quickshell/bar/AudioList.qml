@@ -32,9 +32,9 @@ Menu {
         MenuRow {
             Layout.fillWidth: true
             glyph: Icons.volume(stream.percent, stream.muted)
-            glyphColor: stream.muted ? Theme.muted : Theme.foreground
+            glyphColor: Theme.loudness(stream.percent, stream.muted)
             text: Audio.appName(stream.modelData)
-            detail: stream.percent + "%"
+            detail: stream.muted ? "mute" : stream.percent + "%"
             onTriggered: Audio.toggleNodeMute(stream.modelData)
             onWheel: wheel => {
                 const steps = notches.take(wheel.angleDelta.y);
@@ -51,12 +51,34 @@ Menu {
             Layout.preferredHeight: Theme.inset + Theme.sliderThickness
             percent: stream.percent
             muted: stream.muted
+            level: Theme.loudness(stream.percent, stream.muted)
             onMoved: value => Audio.setNodePercent(stream.modelData, value)
         }
 
         WheelSteps {
             id: notches
         }
+    }
+
+    width: Theme.controlsWidth
+
+    LevelRow {
+        Layout.fillWidth: true
+        glyph: Icons.volume(percent, muted)
+        levelColor: Theme.loudness(percent, muted)
+        percent: Audio.percent
+        muted: Audio.muted
+        onMoved: value => Audio.setPercent(value)
+    }
+
+    LevelRow {
+        Layout.fillWidth: true
+        visible: Audio.source !== null
+        glyph: Icons.microphone
+        levelColor: Theme.loudness(percent, muted)
+        percent: Audio.percentOf(Audio.source)
+        muted: Audio.micMuted
+        onMoved: value => Audio.setNodePercent(Audio.source, value)
     }
 
     MenuRow {

@@ -26,9 +26,11 @@ o.inccommand = "split"
 o.updatetime = 250
 o.timeoutlen = 300
 o.confirm = true
-o.winborder = "rounded"
+o.winborder = "single"
 o.completeopt = { "menuone", "noselect", "popup", "fuzzy" }
 o.pumheight = 12
+
+vim.cmd.colorscheme("grey")
 
 vim.pack.add({
     "https://github.com/ibhagwan/fzf-lua",

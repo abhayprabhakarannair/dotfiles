@@ -9,12 +9,13 @@ MouseArea {
     id: root
 
     required property var entry
-    property string glyph: ""
     property bool current: false
     property string label: ""
 
+    property string fallback: ""
     readonly property string iconSource: entry.glyph ? "" : Apps.iconFor(entry)
-    readonly property string detail: entry.detail ?? ""
+    readonly property string glyph: entry.glyph ?? (iconSource ? "" : fallback)
+    readonly property string detail: entry.detail ?? (entry.run ? "action" : entry.genericName ?? "").toLowerCase()
 
     hoverEnabled: true
     cursorShape: Qt.PointingHandCursor
@@ -22,40 +23,28 @@ MouseArea {
     RowLayout {
         anchors {
             fill: parent
-            leftMargin: Theme.gap
+            leftMargin: Theme.inset
             rightMargin: Theme.inset
         }
         spacing: Theme.inset
 
-        Label {
-            text: Icons.selected
-            color: Theme.accent
-            opacity: root.current ? 1 : 0
-            Behavior on opacity { Motion {} }
+        Glyph {
+            visible: root.glyph.length > 0
+            text: root.glyph
+            color: Theme.muted
         }
 
-        Item {
-            implicitWidth: Theme.iconSize
-            implicitHeight: Theme.iconSize
-
-            Icon {
-                anchors.centerIn: parent
-                visible: root.iconSource.length > 0
-                source: root.iconSource
-            }
-
-            Label {
-                anchors.centerIn: parent
-                visible: root.iconSource.length === 0
-                text: root.entry.glyph || root.glyph
-            }
+        Icon {
+            Layout.preferredWidth: Theme.glyphWidth
+            visible: root.iconSource.length > 0
+            source: root.iconSource
         }
 
         Label {
             Layout.fillWidth: true
             text: root.label || Format.oneLine(root.entry.name)
             elide: Text.ElideRight
-            color: root.label ? Theme.warning : root.current ? Theme.accent : Theme.foreground
+            color: root.label ? Theme.warning : Theme.foreground
             Behavior on color { Motion {} }
         }
 

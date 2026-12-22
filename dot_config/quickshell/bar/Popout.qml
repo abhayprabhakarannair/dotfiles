@@ -208,14 +208,14 @@ Item {
         MouseArea {
             anchors.fill: parent
             acceptedButtons: Qt.AllButtons
-            onPressed: Popouts.dismiss()
+            onPressed: Popouts.close()
         }
 
         Item {
             focus: true
             Keys.onPressed: event => {
                 if (event.key === Qt.Key_Escape)
-                    Popouts.dismiss();
+                    Popouts.close();
                 event.accepted = event.key === Qt.Key_Escape || (root.content?.key?.(event) ?? false);
             }
         }

@@ -188,13 +188,11 @@ PromptWindow {
     Column {
         id: column
         width: parent.width
-        spacing: Theme.gap
 
         PromptInput {
             id: input
             width: parent.width
             height: Theme.cellHeight
-            glyph: root.modes[root.activeMode].glyph
             placeholder: root.activeMode === "dmenu" ? (Dmenu.prompt || "choose")
                 : root.activeMode === "apps" ? "" : root.activeMode
             focus: true
@@ -253,7 +251,7 @@ PromptWindow {
                 required property int index
 
                 entry: modelData
-                glyph: root.modes[root.activeMode].glyph
+                fallback: root.modes[root.activeMode].glyph
                 current: index === root.selected
                 label: root.armed === modelData ? "enter again to " + modelData.name.toLowerCase() : ""
                 onCurrentChanged: if (current) selection.row = row

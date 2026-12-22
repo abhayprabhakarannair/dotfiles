@@ -20,9 +20,11 @@ RUN dnf -y install --setopt=install_weak_deps=False \
     mango sway dbus-daemon wtype python3 procps-ng nodejs qt6-qtdeclarative-devel \
     chezmoi grim slurp wl-clipboard cliphist libnotify qalculate unicode-emoji brightnessctl \
     tesseract tesseract-langpack-eng glib2 gsettings-desktop-schemas dconf \
-    jetbrains-mono-fonts google-noto-color-emoji-fonts diffutils file xz fontconfig \
+    google-noto-color-emoji-fonts diffutils file xz fontconfig \
  && dnf clean all
 # The session tests run sway without a seat, so its file capability only gets in the way.
 RUN setcap -r /usr/bin/sway || true
-RUN mkdir -p /usr/share/fonts/nerd && curl -fsSL https://github.com/ryanoasis/nerd-fonts/releases/latest/download/NerdFontsSymbolsOnly.tar.xz | tar xJ -C /usr/share/fonts/nerd && fc-cache
+RUN mkdir -p /usr/share/fonts/nerd && for f in NerdFontsSymbolsOnly IBMPlexMono; do \
+      curl -fsSL "https://github.com/ryanoasis/nerd-fonts/releases/latest/download/$f.tar.xz" | tar xJ -C /usr/share/fonts/nerd || exit 1; \
+    done && fc-cache
 COPY --from=plugins /out/usr/lib64/qt6/qml/Shell /usr/lib64/qt6/qml/Shell

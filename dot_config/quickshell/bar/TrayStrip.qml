@@ -9,14 +9,11 @@ import qs.components
 Flickable {
     id: root
 
-    property Item menuOwner: null
-
     signal done()
+    signal menuRequested(SystemTrayItem item)
 
     implicitWidth: row.implicitWidth + Theme.inset
     implicitHeight: Theme.cellHeight
-    width: Math.min(implicitWidth, Theme.barMaxWidth - Theme.inset * 2)
-    height: implicitHeight
     contentWidth: implicitWidth
     contentHeight: height
     flickableDirection: Flickable.HorizontalFlick
@@ -63,14 +60,15 @@ Flickable {
 
                 onClicked: mouse => {
                     if (mouse.button === Qt.RightButton && modelData.hasMenu) {
-                        Popouts.toggle(root.menuOwner || cell, menu);
+                        root.menuRequested(modelData);
                         return;
                     }
                     if (mouse.button === Qt.MiddleButton) {
-                        if (modelData.onlyMenu && modelData.hasMenu)
-                            Popouts.toggle(root.menuOwner || cell, menu);
-                        else
-                            modelData.secondaryActivate();
+                        if (modelData.onlyMenu && modelData.hasMenu) {
+                            root.menuRequested(modelData);
+                            return;
+                        }
+                        modelData.secondaryActivate();
                         root.done();
                         return;
                     }
@@ -79,7 +77,7 @@ Flickable {
                         return;
                     }
                     if (modelData.onlyMenu && modelData.hasMenu) {
-                        Popouts.toggle(root.menuOwner || cell, menu);
+                        root.menuRequested(modelData);
                         return;
                     }
                     modelData.activate();
@@ -99,15 +97,6 @@ Flickable {
                 Icon {
                     anchors.centerIn: parent
                     source: cell.modelData.icon
-                }
-
-                Component {
-                    id: menu
-
-                    TrayMenu {
-                        menu: cell.modelData.menu
-                        onDone: root.done()
-                    }
                 }
             }
         }

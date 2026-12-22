@@ -7,8 +7,9 @@ import qs
 Item {
     id: root
 
+    property string glyph: ""
+    property color glyphColor: textColor
     property string text: ""
-    property string iconSource: ""
     property var tooltip: []
     readonly property bool hasTooltip: tooltip.length > 0
     property color textColor: Theme.foreground
@@ -36,8 +37,7 @@ Item {
     }
     onVisibleChanged: if (!visible) Popouts.release(root)
 
-    implicitWidth: Math.max(iconSource.length > 0 ? Theme.iconSize : Math.ceil(label.implicitWidth),
-        Theme.columns(2)) + Theme.cellPadding * 2
+    implicitWidth: Math.max(Math.ceil(parts.implicitWidth), Theme.columns(2)) + Theme.cellPadding * 2
     implicitHeight: Theme.cellHeight
     Layout.fillHeight: true
 
@@ -46,18 +46,25 @@ Item {
         pressed: pointer.pressed
     }
 
-    Label {
-        id: label
+    Row {
+        id: parts
         anchors.centerIn: parent
-        visible: root.iconSource.length === 0
-        text: root.text
-        color: root.textColor
-    }
+        spacing: Theme.gap
 
-    Icon {
-        anchors.centerIn: parent
-        visible: root.iconSource.length > 0
-        source: root.iconSource
+        Glyph {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: root.glyph.length > 0
+            text: root.glyph
+            color: root.glyphColor
+            Behavior on color { Motion {} }
+        }
+
+        Label {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: root.text.length > 0
+            text: root.text
+            color: root.textColor
+        }
     }
 
     MouseArea {

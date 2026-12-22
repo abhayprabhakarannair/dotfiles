@@ -83,15 +83,30 @@ PanelWindow {
                     locked: true
                 }
 
-                Label {
+                Column {
                     id: body
                     width: parent.width
-                    text: Format.headline(card.modelData)
-                        + (card.modelData.body ? "\n" + card.modelData.body : "")
-                    color: card.critical ? Theme.critical : Theme.foreground
-                    wrapMode: Text.Wrap
-                    maximumLineCount: 5
-                    elide: Text.ElideRight
+                    spacing: Theme.lineGap
+
+                    Label {
+                        width: parent.width
+                        text: Format.headline(card.modelData)
+                        color: card.critical ? Theme.critical : Theme.foreground
+                        font.weight: Font.Medium
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
+                    }
+
+                    Label {
+                        width: parent.width
+                        visible: text.length > 0
+                        text: card.modelData.body
+                        color: card.critical ? Theme.foreground : Theme.muted
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 4
+                        elide: Text.ElideRight
+                    }
                 }
 
                 MouseArea {

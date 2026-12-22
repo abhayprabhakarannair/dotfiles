@@ -86,6 +86,7 @@ ShellRoot {
         target: "bar"
 
         function toggle(): void { onScreen.item?.bar.toggle(); }
+        function controls(): void { onScreen.item?.bar.toggleControls(); }
     }
 
     IpcHandler {
@@ -139,6 +140,7 @@ ShellRoot {
                 },
                 audio: { percent: Audio.percent, muted: Audio.muted, micMuted: Audio.micMuted },
                 session: { locked: Session.locked, secure: Session.secure, failure: Session.failure, keepAwake: Session.keepAwake },
+                fingerprint: { enrolled: Fingerprint.enrolled, missed: Fingerprint.missed, exhausted: Fingerprint.exhausted },
                 brightness: Brightness.percent,
                 network: { name: Network.name, signal: Network.signal },
                 battery: { percent: Battery.percent, status: Battery.status },

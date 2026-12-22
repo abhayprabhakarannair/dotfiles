@@ -11,7 +11,8 @@ Item {
 
     signal moved(real value)
 
-    property color fill: muted ? Theme.muted : Theme.accent
+    property color level: Theme.accent
+    property color fill: muted ? Theme.muted : level
     Behavior on fill { Motion {} }
 
     implicitHeight: Theme.inset * 2 + Theme.sliderThickness
@@ -21,7 +22,7 @@ Item {
     }
 
     Glide {
-        id: level
+        id: glide
         to: root.width * Math.max(0, Math.min(100, root.percent)) / 100
     }
 
@@ -34,15 +35,15 @@ Item {
 
     Rectangle {
         anchors.verticalCenter: parent.verticalCenter
-        width: level.start
+        width: glide.start
         height: Theme.sliderThickness
         color: root.fill
     }
 
     Rectangle {
         anchors.verticalCenter: parent.verticalCenter
-        x: level.start
-        width: level.end - level.start
+        x: glide.start
+        width: glide.end - glide.start
         height: Theme.sliderThickness
         color: root.fill
         opacity: 0.5
