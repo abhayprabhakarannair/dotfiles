@@ -85,6 +85,8 @@ Singleton {
                 sent = targetLocked;
                 root.sendHint();
             } else {
+                // A missing reply does not mean logind left the hint unchanged.
+                sentSession = "";
                 hintRetry.restart();
             }
         }

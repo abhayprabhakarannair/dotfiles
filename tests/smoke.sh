@@ -36,7 +36,11 @@ eval "$(sed '/^chezmoi apply/d' /src/tests/lib.sh)"
 # Tools that wait for a mouse or draw their own window are replaced by stand-ins.
 mkdir -p /tmp/stub
 stub() { printf "#!/bin/sh\n%s\n" "$2" > "/tmp/stub/$1"; chmod +x "/tmp/stub/$1"; }
-stub slurp "cat /tmp/region"
+stub slurp 'case "$(cat /tmp/slurp-mode 2>/dev/null)" in
+    cancel) echo "selection cancelled" >&2; exit 1 ;;
+    fail) echo "failed to create display" >&2; exit 1 ;;
+esac
+cat /tmp/region'
 stub satty 'while [ "$1" != --output-filename ]; do [ "$#" -gt 0 ] || exit 1; shift; done; cat > "$2" && printf "%s\n" "$2" > /tmp/satty.path'
 stub ghostty 'printf "%s\n" "$@" > /tmp/ghostty.args
 while [ "$#" -gt 0 ]; do
@@ -44,8 +48,9 @@ while [ "$#" -gt 0 ]; do
     shift
 done'
 stub yazi '[ "$1" = --chooser-file ] || exit 1
-if [ -f /tmp/wallpaper-choice ]; then cat /tmp/wallpaper-choice > "$2"; fi
-touch /tmp/wallpaper-picker-finished'
+touch /tmp/wallpaper-picker-started
+while [ -e /tmp/hold-wallpaper-picker ]; do sleep 0.1; done
+if [ -f /tmp/wallpaper-choice ]; then cat /tmp/wallpaper-choice > "$2"; fi'
 stub hyprpicker "printf \"#9c9c9a\" | wl-copy; echo \"#9c9c9a\""
 stub wf-recorder "echo \"\$*\" > /tmp/recorder.args; exec python3 -c \"import signal; signal.signal(2, lambda *_: exit()); signal.pause()\""
 echo "0,0 400x40" > /tmp/region
@@ -221,20 +226,36 @@ sleep 1
 ipc screenshot take ocr
 check "ocr copies text" sh -c "wl-paste | grep 'seventeen green bottles'"
 
+echo fail >/tmp/slurp-mode
+ipc screenshot record region
+check "region selector failure is reported" state "s['notifications']['popups'].count('Recording failed') == 1"
+check "selector failure does not start the recorder" test ! -e /tmp/recorder.args
+
 mkdir -p "$HOME/Videos"
 touch "$HOME/Videos/Recordings"
 ipc screenshot record screen
-check "recording reports an unwritable output path" state "'Recording failed' in s['notifications']['popups']"
+check "recording reports an unwritable output path" state "s['notifications']['popups'].count('Recording failed') == 2"
 check "recorder never runs when output setup fails" test ! -e /tmp/recorder.args
 rm "$HOME/Videos/Recordings"
 
+echo cancel >/tmp/slurp-mode
+ipc screenshot record region
 ipc launcher toggle
 type_in "stop recording"
+check "cancelling region selection never runs the recorder" test ! -e /tmp/recorder.args
 ipc screenshot record screen
 check "recording starts" state "s['recording']"
+check "cancelling region selection adds no failure notification" state "s['notifications']['popups'].count('Recording failed') == 2"
 check "recorder arguments" grep -- "-o HEADLESS-1 -f .*mp4" /tmp/recorder.args
 enter
 check "open launcher offers Stop recording after index rebuild" state "not s['recording']"
+
+rm /tmp/slurp-mode
+ipc screenshot record region
+check "selected region starts recording" state "s['recording']"
+check "recorder receives selected geometry" grep -F -- "-g 870,400 410x320" /tmp/recorder.args
+ipc screenshot stopRecording
+check "region recording stops" state "not s['recording']"
 
 ipc bar toggle
 check "bar hides" state "not s['bar']['visible']"
@@ -265,6 +286,16 @@ type_in "letmein"
 enter
 check "unlocks after sleep" state "not s['session']['locked']"
 check "holds sleep again" holds_sleep "inhibit sleep delay"
+check "lock hint cleared after sleep" hint False
+
+touch /tmp/defer-hint-reply
+ipc session lock
+check "logind applies lock hint before losing the reply" grep -qx "deferred hint True" /tmp/logind.log
+logind TestSession ss /org/freedesktop/login1/session/_31 Unlock
+check "unlocks while the hint call is pending" state "not s['session']['locked']"
+logind TestFailHint
+check "failed reply does not leave logind locked" hint False
+
 logind TestSession ss /org/freedesktop/login1/session/_39 Lock
 sleep 1
 check "ignores other sessions" state "not s['session']['locked']"
@@ -312,12 +343,20 @@ quiet='org\.(bluez|freedesktop\.UPower)|quickshell\.(network|bluetooth|service\.
 sed 's/\x1b\[[0-9;]*m//g' /tmp/shell.log | grep -E 'WARN|ERROR' | grep -vE "$quiet" > /tmp/unexpected
 if [ -s /tmp/unexpected ]; then fail "clean shell log" "$(sort -u /tmp/unexpected | head -8)"; else ok "clean shell log"; fi
 
-choose_wallpaper() {
-  rm -f /tmp/wallpaper-picker-finished
+start_wallpaper_picker() {
+  rm -f /tmp/wallpaper-picker-started
   ipc launcher toggle
   type_in "set wallpaper"
   enter
-  check "launcher opened the Yazi chooser" test -e /tmp/wallpaper-picker-finished
+  check "launcher opened the Yazi chooser" test -e /tmp/wallpaper-picker-started
+}
+picker_closed() {
+  flock -n "$XDG_RUNTIME_DIR/qs-wallpaper.lock" sh -c '
+    test -z "$(find "$XDG_RUNTIME_DIR" -maxdepth 1 -type d -name "qs-wallpaper.*" -print -quit)"'
+}
+choose_wallpaper() {
+  start_wallpaper_picker
+  check "chooser closes and cleans up" picker_closed
 }
 
 mkdir /tmp/wallpaper-rotation
@@ -338,15 +377,30 @@ check "wallpaper rotation started" state "s['wallpaper'] == '/tmp/wallpaper-rota
 picked='/tmp/Picked #1%.ppm'
 printf 'P6\n1 1\n255\n\000\377\377' >"$picked"
 printf '%s' "$picked" >/tmp/wallpaper-choice
+touch /tmp/hold-wallpaper-picker
+start_wallpaper_picker
+start_dmenu
+echo '// Reload while the Yazi chooser is open.' >> "$shell/shell.qml"
+if dmenu_disconnected; then ok "shell reloaded with chooser open"; else fail "shell reloaded with chooser open"; fi
+check "shell is ready for the chooser result" state "s['bar']['visible']"
+rm /tmp/hold-wallpaper-picker
+check "chooser cleans up after reload" picker_closed
+check "chooser applies wallpaper after reload" wallpaper_color 00ffff
+
+prefix=/tmp/Wrong.ppm
+ambiguous="$prefix"$'\ncopy.ppm'
+printf 'P6\n1 1\n255\n\377\000\377' >"$prefix"
+cp "$picked" "$ambiguous"
+printf '%s' "$ambiguous" >/tmp/wallpaper-choice
 choose_wallpaper
-check "chosen wallpaper displays on desktop" wallpaper_color 00ffff
+check "newline in chooser path is rejected" state "'Wallpaper not changed' in s['notifications']['popups'] and s['wallpaper'] == '/tmp/Picked #1%.ppm'"
 rm /tmp/wallpaper-choice
 choose_wallpaper
 check "cancelling preserves the chosen wallpaper" wallpaper_color 00ffff
 
 printf '%s' /tmp/region >/tmp/wallpaper-choice
 choose_wallpaper
-check "bad image is rejected" state "'Wallpaper not changed' in s['notifications']['popups']"
+check "bad image is rejected" state "s['notifications']['popups'].count('Wallpaper not changed') == 2"
 check "bad image leaves the wallpaper intact" wallpaper_color 00ffff
 
 ipc session lock

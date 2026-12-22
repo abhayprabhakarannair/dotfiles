@@ -3,6 +3,7 @@ brightnessctl
 busctl
 cliphist
 find
+flock
 gdbus
 ghostty
 gio
