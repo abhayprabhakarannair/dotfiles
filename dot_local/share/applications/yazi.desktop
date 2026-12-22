@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Yazi
+Comment=Terminal file manager
+Icon=system-file-manager
+Exec=ghostty --class=file.manager -e yazi %u
+Terminal=false
+MimeType=inode/directory;
+Categories=System;FileTools;FileManager;

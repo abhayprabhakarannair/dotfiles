@@ -1,0 +1,18 @@
+{
+  "colors": {
+    "background": "#191724",
+    "foreground": "#e0def4",
+    "muted": "#6e6a86",
+    "accent": "#c4a7e7",
+    "warning": "#f6c177",
+    "critical": "#eb6f92"
+  },
+  "font": { "family": "JetBrainsMono Nerd Font", "size": 11 },
+  "borderWidth": 1,
+  "motion": {
+    "enter": { "duration": 250, "curve": [0.05, 0.7, 0.1, 1.0] },
+    "exit": { "duration": 150, "curve": [0.3, 0.0, 0.8, 0.15] },
+    "move": { "duration": 300, "curve": [0.05, 0.7, 0.1, 1.0] },
+    "effect": { "duration": 150, "curve": [0.34, 0.8, 0.34, 1.0] }
+  }
+}

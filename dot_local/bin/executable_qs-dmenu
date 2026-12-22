@@ -1,0 +1,11 @@
+#!/bin/sh
+prompt=""
+[ "$1" = "-p" ] && prompt="$2"
+dir=$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/qs-dmenu.XXXXXX") || exit 1
+trap 'rm -rf "$dir"' EXIT
+cat >"$dir/in"
+mkfifo "$dir/out"
+qs ipc call launcher dmenu "$dir/in" "$dir/out" "$prompt" >/dev/null || exit 1
+choice=$(cat "$dir/out")
+[ -n "$choice" ] || exit 1
+printf '%s\n' "$choice"

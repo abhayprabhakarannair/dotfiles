@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Usage: tests/run [lint|smoke]...
+#        IMAGE=<os image> tests/run image    checks an os image has every program and plugin the config uses
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+
+podman() {
+  if type -P podman >/dev/null; then command podman "$@"; else distrobox-host-exec podman "$@"; fi
+}
+
+image=${IMAGE:-}
+if [ -z "$image" ]; then
+  image=dotfiles-test
+  podman build -q -t "$image" -f "$root/tests/Containerfile" "$root/tests" >/dev/null
+fi
+
+args=()
+if [ -e /dev/dri/renderD128 ] && [ -z "${NO_GPU:-}" ]; then args+=(--device /dev/dri/renderD128); fi
+out=${OUT:-$root/tests/out}
+mkdir -p "$out"
+
+[ $# -gt 0 ] || set -- lint smoke
+for suite in "$@"; do
+  podman run --rm --network none --security-opt label=disable "${args[@]}" \
+    -v "$root:/src:ro" -v "$out:/out" --entrypoint /bin/bash "$image" "/src/tests/$suite.sh"
+done

@@ -1,0 +1,10 @@
+{
+  "launcher": {
+    "terminal": ["ghostty", "-e"],
+    "emojiData": "/usr/share/unicode/emoji/emoji-test.txt"
+  },
+  "idle": {
+    "lock": 300,
+    "screenOff": 360
+  }
+}
