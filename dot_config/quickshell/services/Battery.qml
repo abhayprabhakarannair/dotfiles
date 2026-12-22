@@ -11,12 +11,13 @@ Singleton {
     enum Level { Normal, Warning, Critical }
 
     readonly property UPowerDevice device: UPower.displayDevice
+    readonly property bool present: device.isPresent
     readonly property int percent: Math.round(device.percentage * 100)
     readonly property bool charging: device.state === UPowerDeviceState.Charging
     readonly property bool discharging: device.state === UPowerDeviceState.Discharging
     readonly property int level: !discharging ? Battery.Normal
-        : percent <= Config.criticalBatteryThreshold ? Battery.Critical
-        : percent <= Config.lowBatteryThreshold ? Battery.Warning : Battery.Normal
+        : percent <= Config.battery.critical ? Battery.Critical
+        : percent <= Config.battery.low ? Battery.Warning : Battery.Normal
     readonly property string status: UPowerDeviceState.toString(device.state)
     readonly property real timeLeft: charging ? device.timeToFull : discharging ? device.timeToEmpty : 0
     readonly property real watts: charging || discharging ? Math.abs(device.changeRate) : 0

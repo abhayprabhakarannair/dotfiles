@@ -7,7 +7,6 @@ gio
 grim
 gsettings
 hyprpicker
-mmsg
 notify-send
 pw-play
 qalc

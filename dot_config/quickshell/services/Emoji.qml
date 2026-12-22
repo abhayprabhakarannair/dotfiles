@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Io
 import Shell.Search
 import qs
+import "../lib/emoji.mjs" as Data
 
 Singleton {
     id: root
@@ -12,8 +13,8 @@ Singleton {
     property int revision: 0
 
     function load(): void {
-        if (file.path === "" && Config.emojiData !== "")
-            file.path = Config.emojiData;
+        if (file.path === "" && Config.launcher.emojiData !== "")
+            file.path = Config.launcher.emojiData;
     }
 
     function search(query: string, limit: int): var {
@@ -28,22 +29,10 @@ Singleton {
 
     function parse(text: string): void {
         searchIndex.clear();
-        let group = "";
-        let subgroup = "";
-        for (const line of text.split("\n")) {
-            if (line.startsWith("# group: ")) {
-                group = line.slice(9).trim();
-                continue;
-            }
-            if (line.startsWith("# subgroup: ")) {
-                subgroup = line.slice(12).trim();
-                continue;
-            }
-            const match = line.match(/;\s*fully-qualified\s*#\s*(\S+)\s+E\d+\.\d+\s+(.+)$/);
-            if (!match)
-                continue;
-            const entry = { name: match[2], glyph: match[1], detail: group.toLowerCase(), key: "emoji:" + match[1] };
-            searchIndex.add(entry, entry.name, [subgroup.replace(/-/g, " "), group], entry.key);
+        for (const e of Data.parse(text)) {
+            const key = "emoji:" + e.glyph;
+            searchIndex.add({ name: e.name, glyph: e.glyph, detail: e.group.toLowerCase(), key: key },
+                e.name, [e.subgroup, e.group], key);
         }
         revision++;
     }

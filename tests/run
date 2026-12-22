@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: tests/run [lint|smoke]...
+# Usage: tests/run [lint|unit|smoke]...
 #        IMAGE=<os image> tests/run image    checks an os image has every program and plugin the config uses
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -11,7 +11,10 @@ podman() {
 image=${IMAGE:-}
 if [ -z "$image" ]; then
   image=dotfiles-test
-  podman build -q -t "$image" -f "$root/tests/Containerfile" "$root/tests" >/dev/null
+  if ! log=$(podman build -t "$image" -f "$root/tests/Containerfile" "$root/tests" 2>&1); then
+    tail -30 <<<"$log"
+    exit 1
+  fi
 fi
 
 args=()
@@ -19,7 +22,7 @@ if [ -e /dev/dri/renderD128 ] && [ -z "${NO_GPU:-}" ]; then args+=(--device /dev
 out=${OUT:-$root/tests/out}
 mkdir -p "$out"
 
-[ $# -gt 0 ] || set -- lint smoke
+[ $# -gt 0 ] || set -- lint unit smoke
 for suite in "$@"; do
   podman run --rm --network none --security-opt label=disable "${args[@]}" \
     -v "$root:/src:ro" -v "$out:/out" --entrypoint /bin/bash "$image" "/src/tests/$suite.sh"

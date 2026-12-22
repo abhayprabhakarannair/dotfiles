@@ -2,6 +2,7 @@ import Quickshell.Services.Mpris
 import qs
 import qs.components
 import qs.services
+import "../lib/format.mjs" as Format
 
 Segment {
     readonly property MprisPlayer player: Media.player

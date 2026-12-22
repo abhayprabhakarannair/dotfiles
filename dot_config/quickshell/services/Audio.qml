@@ -56,7 +56,7 @@ Singleton {
     }
 
     function adjust(steps: int): void {
-        setPercent(percent + steps * Config.volumeStep);
+        setPercent(percent + steps * Config.steps.volume);
     }
 
     function setPercent(value: real): void {

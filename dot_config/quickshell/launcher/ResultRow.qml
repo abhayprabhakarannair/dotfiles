@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import qs
 import qs.components
 import qs.services
+import "../lib/format.mjs" as Format
 
 MouseArea {
     id: root

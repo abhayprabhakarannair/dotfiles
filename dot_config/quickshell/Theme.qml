@@ -42,8 +42,8 @@ Singleton {
 
     readonly property int sliderThickness: em(0.25)
     readonly property int travel: em(0.6)
-    readonly property int barMaxWidth: columns(Config.barColumns)
-    readonly property int notificationWidth: columns(Config.notificationColumns)
+    readonly property int barMaxWidth: columns(Config.bar.columns)
+    readonly property int notificationWidth: columns(Config.notifications.columns)
     readonly property int menuMinWidth: columns(20)
     readonly property int menuMaxWidth: columns(46)
     readonly property int popoutMaxHeight: em(49)

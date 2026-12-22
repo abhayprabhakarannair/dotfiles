@@ -52,8 +52,8 @@ Scope {
 
                 PasswordPrompt {
                     width: parent.width
-                    header: Qt.formatDateTime(clock.date, Config.clockFormat)
-                        + "  " + Qt.formatDateTime(clock.date, Config.dateFormat)
+                    header: Qt.formatDateTime(clock.date, Config.clock.format)
+                        + "  " + Qt.formatDateTime(clock.date, Config.clock.dateFormat)
                     glyph: Icons.lock
                     placeholder: "password"
                     status: Session.checking ? "checking…" : Session.failure

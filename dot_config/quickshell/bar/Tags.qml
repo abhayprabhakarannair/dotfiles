@@ -22,7 +22,7 @@ Item {
 
     readonly property real tagWidth: Theme.columns(3) + Theme.cellPadding * 2
     property int first: 0
-    readonly property int lastFirst: Math.max(0, shownIds.length - Config.visibleTags)
+    readonly property int lastFirst: Math.max(0, shownIds.length - Config.bar.visibleTags)
 
     readonly property var tags: monitor?.tags ?? []
 
@@ -51,8 +51,8 @@ Item {
             return;
         if (index < first)
             scrollTo(index);
-        else if (index >= first + Config.visibleTags)
-            scrollTo(index - Config.visibleTags + 1);
+        else if (index >= first + Config.bar.visibleTags)
+            scrollTo(index - Config.bar.visibleTags + 1);
     }
 
     onActiveXChanged: Qt.callLater(place)
@@ -70,7 +70,7 @@ Item {
 
         Item {
             id: viewport
-            Layout.preferredWidth: root.tagWidth * Config.visibleTags
+            Layout.preferredWidth: root.tagWidth * Config.bar.visibleTags
             Layout.fillHeight: true
             clip: true
 

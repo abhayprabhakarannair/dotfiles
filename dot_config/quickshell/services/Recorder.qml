@@ -23,10 +23,10 @@ Singleton {
             console.warn("record: unknown kind", kind);
             return;
         }
-        file = Config.recordingDir + "/" + Qt.formatDateTime(new Date(), "yyyy-MM-dd_hh-mm-ss") + ".mp4";
+        file = Config.screenshot.recordingDir + "/" + Qt.formatDateTime(new Date(), "yyyy-MM-dd_hh-mm-ss") + ".mp4";
         const select = kind === "region" ? 'g=$(slurp -d) || exit 1; set -- "$@" -g "$g"; '
             : 'set -- "$@" ${2:+-o "$2"}; ';
-        const audio = Config.recordAudio ? 'set -- "$@" --audio=@DEFAULT_MONITOR@; ' : "";
+        const audio = Config.screenshot.recordAudio ? 'set -- "$@" --audio=@DEFAULT_MONITOR@; ' : "";
         proc.exec(["sh", "-c", 'mkdir -p "${1%/*}" && f=$1 && ' + select + audio
             + 'shift 2; echo started; exec wf-recorder -y "$@" -f "$f"', "sh", file, Mango.focusedName]);
     }

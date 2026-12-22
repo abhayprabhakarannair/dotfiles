@@ -2,35 +2,29 @@ pragma Singleton
 
 import Quickshell
 import Quickshell.Io
+import "../lib/tags.mjs" as Tags
 
 Singleton {
     function shown(monitorName: string): var {
-        const ids = new Set(adapter.pinned);
-        for (const tag of Mango.monitorFor(monitorName)?.tags ?? [])
-            if (tag.active || tag.occupied || tag.urgent)
-                ids.add(tag.id);
-        return [...ids].filter(id => id <= Mango.tagCount).sort((a, b) => a - b);
+        return Tags.shown(Mango.monitorFor(monitorName)?.tags ?? [], adapter.pinned, Mango.tagCount);
     }
 
     function add(monitorName: string): void {
-        const showing = shown(monitorName);
-        for (let id = 1; id <= Mango.tagCount; id++) {
-            if (showing.indexOf(id) === -1) {
-                adapter.pinned = adapter.pinned.concat([id]).sort((a, b) => a - b);
-                Mango.selectTag(monitorName, id);
-                return;
-            }
-        }
+        const id = Tags.firstHidden(shown(monitorName), Mango.tagCount);
+        if (id === -1)
+            return;
+        adapter.pinned = adapter.pinned.concat([id]).sort((a, b) => a - b);
+        Mango.selectTag(monitorName, id);
     }
 
     function dismiss(monitorName: string, id: int): void {
         const tag = Mango.monitorFor(monitorName)?.tags.find(t => t.id === id);
         if (tag?.occupied)
             return;
-        const rest = shown(monitorName).filter(other => other !== id);
+        const next = Tags.neighbour(shown(monitorName), id);
         adapter.pinned = adapter.pinned.filter(p => p !== id);
-        if (tag?.active)
-            Mango.selectTag(monitorName, rest.filter(other => other < id).pop() ?? rest[0]);
+        if (tag?.active && next !== -1)
+            Mango.selectTag(monitorName, next);
     }
 
     FileView {

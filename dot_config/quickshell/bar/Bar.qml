@@ -15,8 +15,7 @@ PanelWindow {
     property real progress: 0
     readonly property bool interactive: shown && progress > 0
     readonly property real barWidth: Math.min(Theme.barMaxWidth, width)
-    readonly property real sidesWidth: row.width
-        - (clock.visible ? clock.implicitWidth + row.spacing * 2 : row.spacing)
+    readonly property real sidesWidth: row.width - clock.implicitWidth - row.spacing * 2
     readonly property real leftWidth: {
         const half = Math.round(sidesWidth / 2);
         const left = leftGroup.implicitWidth;
@@ -134,7 +133,6 @@ PanelWindow {
                     spacing: Theme.gutter
 
                     LayoutPicker {
-                        visible: Config.showLayout
                         monitor: root.monitor
                     }
 
@@ -144,15 +142,12 @@ PanelWindow {
                         monitor: root.monitor
                     }
 
-                    FocusedWindow {
-                        visible: Config.showTitle
-                    }
+                    FocusedWindow {}
                 }
             }
 
             Clock {
                 id: clock
-                visible: Config.showClock
             }
 
             Item {

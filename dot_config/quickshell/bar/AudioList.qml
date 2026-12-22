@@ -39,7 +39,7 @@ Menu {
             onWheel: wheel => {
                 const steps = notches.take(wheel.angleDelta.y);
                 if (steps !== 0)
-                    Audio.setNodePercent(stream.modelData, stream.percent + steps * Config.volumeStep);
+                    Audio.setNodePercent(stream.modelData, stream.percent + steps * Config.steps.volume);
             }
             onExited: notches.remainder = 0
         }

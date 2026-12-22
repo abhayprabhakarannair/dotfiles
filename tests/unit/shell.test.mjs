@@ -1,0 +1,149 @@
+import assert from "node:assert/strict";
+import { globSync, readFileSync } from "node:fs";
+import { test } from "node:test";
+
+const root = new URL("../../dot_config/", import.meta.url);
+const lib = name => import(new URL(`quickshell/lib/${name}.mjs`, root));
+const read = path => readFileSync(new URL(path, root), "utf8");
+
+const format = await lib("format");
+const mango = await lib("mango");
+const tags = await lib("tags");
+const clipboard = await lib("clipboard");
+const emoji = await lib("emoji");
+const system = await lib("system");
+
+test("format", () => {
+    assert.equal(format.oneLine("a\r\n\tb"), "a b");
+    assert.equal(format.truncate("abcdef", 4), "abc…");
+    assert.equal(format.truncate("abcd", 4), "abcd");
+    assert.equal(format.headline({ appName: "", summary: "hi" }), "hi");
+    assert.equal(format.headline({ appName: "mail", summary: "hi" }), "mail: hi");
+    assert.equal(format.mebibytes(1023), "1023M");
+    assert.equal(format.mebibytes(1536), "1.5G");
+    assert.equal(format.elapsed(0, new Date(65_000)), "1:05");
+    assert.equal(format.elapsed(0, new Date(3_725_000)), "1:02:05");
+    assert.equal(format.elapsed(5000, new Date(0)), "0:00");
+    assert.equal(format.duration(3 * 3600 + 5 * 60), "3h 05m");
+});
+
+const report = (active, clients = 0) => JSON.stringify({
+    monitors: ["eDP-1", "DP-1"].map((name, i) => ({
+        name, active: i === 0, layout_symbol: "S", extra: active,
+        tags: [1, 2].map(id => ({ index: id, is_active: i === 0 && id === active, is_urgent: false, client_count: i === 0 ? clients : 0 }))
+    }))
+});
+
+test("mango: reads monitors", () => {
+    const [first] = mango.monitors(report(2, 1), []);
+    assert.deepEqual(first, {
+        name: "eDP-1", active: true, layout: "S",
+        tags: [
+            { id: 1, active: false, urgent: false, occupied: true },
+            { id: 2, active: true, urgent: false, occupied: true }
+        ]
+    });
+});
+
+test("mango: keeps what didn't change", () => {
+    const before = mango.monitors(report(1), []);
+    assert.equal(mango.monitors(report(1), before), before);
+    const after = mango.monitors(report(2), before);
+    assert.notEqual(after[0].tags, before[0].tags);
+    assert.equal(after[1].tags, before[1].tags);
+});
+
+test("mango: monitor names are matched literally", () => {
+    assert.equal(mango.viewTag("HDMI-A-1", 3), "viewcrossmon,3,^HDMI-A-1$");
+    assert.equal(mango.viewTag("a.b(c)", 1), "viewcrossmon,1,^a\\.b\\(c\\)$");
+});
+
+test("tags", () => {
+    const tag = (id, state) => ({ id, active: false, urgent: false, occupied: false, ...state });
+    const all = [tag(1, { active: true }), tag(2), tag(3, { occupied: true }), tag(4, { urgent: true })];
+    assert.deepEqual(tags.shown(all, [2, 12], 9), [1, 2, 3, 4]);
+    assert.deepEqual(tags.shown(all, [], 9), [1, 3, 4]);
+    assert.equal(tags.firstHidden([1, 3], 9), 2);
+    assert.equal(tags.firstHidden([1, 2], 2), -1);
+    assert.equal(tags.neighbour([1, 3, 5], 3), 1);
+    assert.equal(tags.neighbour([1, 3, 5], 1), 3);
+    assert.equal(tags.neighbour([1], 1), -1);
+});
+
+test("clipboard", () => {
+    assert.deepEqual(clipboard.entries("7\tone\ttwo\n6\t[[ binary data 72 KiB png 709x734 ]]\n"), [
+        { id: "7", name: "one\ttwo" },
+        { id: "6", name: "image 709×734", image: true, ext: "png", detail: "72 KiB" }
+    ]);
+    assert.deepEqual(clipboard.entries(""), []);
+});
+
+test("emoji", () => {
+    const text = [
+        "# group: Travel & Places", "# subgroup: transport-air",
+        "1F680 ; fully-qualified # 🚀 E0.6 rocket",
+        "2708 ; unqualified # ✈ E0.6 airplane"
+    ].join("\n");
+    assert.deepEqual(emoji.parse(text), [{ glyph: "🚀", name: "rocket", group: "Travel & Places", subgroup: "transport air" }]);
+});
+
+test("system: cpu load between two samples", () => {
+    const stat = (user, idle) => `cpu  ${user} 0 0 ${idle} 0 0 0 0 0 0\ncpu0 1 1\ncpu1 1 1\nintr 5`;
+    const before = system.cpuSample(stat(100, 100));
+    assert.equal(before.cores, 2);
+    assert.equal(system.cpuPercent(before, system.cpuSample(stat(125, 175))), 25);
+    assert.equal(system.cpuPercent(before, before), 0);
+});
+
+test("system: memory", () => {
+    assert.deepEqual(system.memory("MemTotal:  2048 kB\nMemFree: 1 kB\nMemAvailable:  512 kB\n"), { total: 2, used: 1.5 });
+});
+
+test("system: processes use the last frame, grouped by name", () => {
+    const row = (cpu, mem, name) => `  42 root 20 0 1.0g ${mem} 0 S ${cpu} 0.1 0:00.10 ${name}`;
+    const text = ["top - 1", row(99, "9.0", "stale"), "top - 2", "PID USER",
+        row(10, "100.0", "Web Content"), row(30, "1.5g", "Web Content"), row(20, "5.0", "qs"), row(50, "1.0", "top")].join("\n");
+    assert.deepEqual(system.processes(text, 2, 5), [
+        { name: "Web Content", count: 2, cpu: 20, mem: 1636 },
+        { name: "qs", count: 1, cpu: 10, mem: 5 }
+    ]);
+    assert.equal(system.processes(text, 2, 1).length, 1);
+});
+
+test("mango borders match the shell's palette", () => {
+    const theme = JSON.parse(read("quickshell/theme.json"));
+    for (const mode of ["dark", "light"]) {
+        const conf = Object.fromEntries(read(`mango/themes/${mode}.conf`).trim().split("\n").map(l => l.split("=")));
+        const as = colour => "0x" + theme[mode][colour].slice(1) + "ff";
+        assert.equal(conf.root_color, as("background"), mode);
+        assert.equal(conf.focus_color, as("accent"), mode);
+        assert.equal(conf.urgent_color, as("critical"), mode);
+        assert.deepEqual(Object.keys(theme.dark), Object.keys(theme.light));
+    }
+});
+
+// QML answers undefined for a setting that doesn't exist, so typos stay silent.
+test("every setting the shell reads is declared", () => {
+    const declared = new Set();
+    let group = "";
+    for (const line of read("quickshell/Config.qml").split("adapter\n")[1].split("\n")) {
+        const [, indent, type, name] = line.match(/^( +)property (\S+) (\w+)/) ?? [];
+        if (!name)
+            continue;
+        if (indent.length === 12)
+            group = type === "JsonObject" ? name : "";
+        declared.add(indent.length === 12 ? name : group + "." + name);
+    }
+    assert.ok(declared.has("idle.lock") && declared.has("scale"));
+    const files = globSync("**/*.qml", { cwd: new URL("quickshell/", root) });
+    assert.ok(files.length > 50);
+    for (const file of files)
+        for (const [, path] of read("quickshell/" + file).matchAll(/\bConfig\.(?!reload\b|qml\b)(\w+(?:\.\w+)?)/g)) {
+            const known = declared.has(path) || (declared.has(path.split(".")[0]) && ["scale", "hooks"].includes(path.split(".")[0]));
+            assert.ok(known, `${file}: Config.${path}`);
+        }
+    const settings = JSON.parse(read("quickshell/config.json"));
+    for (const [name, value] of Object.entries(settings))
+        for (const key of Object.keys(value))
+            assert.ok(declared.has(`${name}.${key}`), `config.json: ${name}.${key}`);
+});

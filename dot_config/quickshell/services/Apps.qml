@@ -72,7 +72,7 @@ Singleton {
             return;
         }
         Quickshell.execDetached({
-            command: Config.terminal.concat(app.command),
+            command: Config.launcher.terminal.concat(app.command),
             workingDirectory: app.workingDirectory
         });
     }
