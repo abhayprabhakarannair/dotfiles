@@ -14,6 +14,7 @@ Singleton {
     onExtraChanged: rebuild()
 
     property bool ready: false
+    property int revision: 0
 
     function keyFor(entry: var): string {
         return entry.id ?? ("action:" + entry.name);
@@ -33,6 +34,7 @@ Singleton {
             index.add(entry, entry.name, entry.keywords ?? [], root.keyFor(entry));
         }
         ready = true;
+        revision++;
     }
 
     Component.onCompleted: rebuild()
@@ -43,6 +45,7 @@ Singleton {
     }
 
     function search(query: string, limit: int): var {
+        root.revision;
         return index.search(query, limit, Usage.scores());
     }
 

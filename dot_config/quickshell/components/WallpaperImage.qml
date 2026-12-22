@@ -5,23 +5,31 @@ import qs.services
 Item {
     id: root
 
-    readonly property string wanted: Wallpapers.current.toString()
+    readonly property string wanted: Wallpapers.currentUrl
     property var front: first
     readonly property var back: front === first ? second : first
 
     anchors.fill: parent
 
-    function load(image: var): void {
-        image.request = wanted;
-        image.source = wanted;
+    function load(image: var, path: string): void {
+        image.request = path;
+        image.source = path;
     }
 
-    // A change during a fade waits for it; loading now would replace the image underneath.
-    onWantedChanged: if (!fade.running) load(back)
-    Component.onCompleted: load(first)
+    onWantedChanged: {
+        if (wanted === "") {
+            fade.stop();
+            load(front, "");
+            load(back, "");
+        } else if (!fade.running) {
+            load(back, wanted);
+        }
+        // Other changes wait for the fade; loading now would replace the image underneath.
+    }
+    Component.onCompleted: load(first, wanted)
 
     function settle(image: var): void {
-        if (image === front || image.status !== Image.Ready || image.request !== wanted)
+        if (wanted === "" || image === front || image.status !== Image.Ready || image.request !== wanted)
             return;
         image.opacity = 0;
         image.z = 1;
@@ -62,13 +70,6 @@ Item {
         duration: Theme.motion("move").duration * 2
         easing: Theme.motion("move").easing
         // Free the old image, or reuse it for a change that came in during the fade.
-        onFinished: {
-            if (root.front.request !== root.wanted) {
-                root.load(root.back);
-            } else {
-                root.back.request = "";
-                root.back.source = "";
-            }
-        }
+        onFinished: root.load(root.back, root.front.request !== root.wanted ? root.wanted : "")
     }
 }

@@ -22,9 +22,10 @@ Singleton {
 
     function apply(setting: string): void {
         Scheme.dark = !setting.includes("prefer-light");
+        // Match Mango's source_optional path; its config doesn't expand XDG_STATE_HOME.
         painter.exec(["sh", "-c", 'mkdir -p "$2" && cp "$1" "$2/theme.conf"', "sh",
             Quickshell.shellPath("../mango/themes/" + (dark ? "dark" : "light") + ".conf"),
-            (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/mango"]);
+            Quickshell.env("HOME") + "/.local/state/mango"]);
     }
 
     Process {

@@ -24,10 +24,10 @@ Singleton {
             return;
         }
         file = Config.screenshot.recordingDir + "/" + Qt.formatDateTime(new Date(), "yyyy-MM-dd_hh-mm-ss") + ".mp4";
-        const select = kind === "region" ? 'g=$(slurp -d) || exit 1; set -- "$@" -g "$g"; '
+        const select = kind === "region" ? 'g=$(slurp -d) || exit 0; set -- "$@" -g "$g"; '
             : 'set -- "$@" ${2:+-o "$2"}; ';
         const audio = Config.screenshot.recordAudio ? 'set -- "$@" --audio=@DEFAULT_MONITOR@; ' : "";
-        proc.exec(["sh", "-c", 'mkdir -p "${1%/*}" && f=$1 && ' + select + audio
+        proc.exec(["sh", "-c", 'mkdir -p "${1%/*}" || exit 1; f=$1; ' + select + audio
             + 'shift 2; echo started; exec wf-recorder -y "$@" -f "$f"', "sh", file, Mango.focusedName]);
     }
 
@@ -52,14 +52,11 @@ Singleton {
         onExited: code => {
             const was = root.recording;
             root.started = 0;
-            if (!was)
-                return;
-            if (code === 0) {
+            if (code !== 0) {
+                Notifs.post("Recording failed", errors.text.trim().split("\n").pop() ?? "", true);
+            } else if (was) {
                 Notifs.post("Recording saved", root.file, false);
                 Hooks.run("recordingStopped", { QS_FILE: root.file });
-            } else {
-                console.warn("record: wf-recorder exited with", code, errors.text);
-                Notifs.post("Recording failed", errors.text.trim().split("\n").pop() ?? "", true);
             }
         }
     }

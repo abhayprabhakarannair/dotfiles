@@ -1,11 +1,56 @@
-#!/bin/sh
-prompt=""
-[ "$1" = "-p" ] && prompt="$2"
-dir=$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/qs-dmenu.XXXXXX") || exit 1
-trap 'rm -rf "$dir"' EXIT
-cat >"$dir/in"
-mkfifo "$dir/out"
-qs ipc call launcher dmenu "$dir/in" "$dir/out" "$prompt" >/dev/null || exit 1
-choice=$(cat "$dir/out")
-[ -n "$choice" ] || exit 1
-printf '%s\n' "$choice"
+#!/usr/bin/env python3
+import os
+from pathlib import Path
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+
+
+def main():
+    prompt = sys.argv[2] if len(sys.argv) > 2 and sys.argv[1] == "-p" else ""
+    with tempfile.TemporaryDirectory(prefix="qs-dmenu.", dir=os.getenv("XDG_RUNTIME_DIR") or "/tmp") as directory:
+        options = Path(directory) / "in"
+        with options.open("wb") as stream:
+            shutil.copyfileobj(sys.stdin.buffer, stream)
+
+        address = Path(directory) / "reply"
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as listener:
+            listener.bind(str(address))
+            listener.listen(1)
+            listener.setblocking(False)
+            ack = subprocess.run(
+                ["qs", "ipc", "call", "launcher", "dmenu", str(options), str(address), prompt],
+                stdout=subprocess.PIPE,
+            )
+            if ack.returncode != 0 or ack.stdout != b"true\n":
+                return 1
+
+            # Quickshell connects before acknowledging. Never wait for a new peer here.
+            try:
+                peer, _ = listener.accept()
+            except BlockingIOError:
+                return 1
+
+        with peer, peer.makefile("rb") as stream:
+            try:
+                choice = stream.readline()
+            except ConnectionResetError:
+                return 1
+            # EOF without a complete line means cancellation or shell disconnect.
+            if len(choice) <= 1 or not choice.endswith(b"\n"):
+                return 1
+            sys.stdout.buffer.write(choice)
+    return 0
+
+
+if __name__ == "__main__":
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        sys.exit(1)
+    except OSError as error:
+        sys.exit(f"qs-dmenu: {error}")

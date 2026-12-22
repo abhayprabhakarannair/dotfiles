@@ -1,4 +1,5 @@
 pragma Singleton
+pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
@@ -12,18 +13,28 @@ Singleton {
     readonly property var index: new Search.Index()
 
     property string prompt: ""
-    // Fifo `qs-dmenu` waits on: the picked line, or closed empty when cancelled.
-    property string out: ""
+    property Socket response: null
     property int revision: 0
 
-    function request(input: string, output: string, label: string): void {
+    signal abandoned()
+
+    function request(input: string, address: string, label: string): bool {
+        const peer = responseSocket.createObject(root, { path: address });
+        peer.connected = true;
+        // A fresh local listener connects synchronously. Acknowledge only an
+        // established connection, so the caller can accept without blocking.
+        if (!peer.connected) {
+            peer.destroy();
+            return false;
+        }
         cancel();
+        response = peer;
         prompt = label;
-        out = output;
         index.clear();
         revision++;
         file.path = "";
         file.path = input;
+        return true;
     }
 
     function search(query: string, limit: int): var {
@@ -40,11 +51,33 @@ Singleton {
     }
 
     function reply(text: string): void {
-        if (out === "")
+        const peer = response;
+        if (!peer)
             return;
-        // The CLI is blocked reading the fifo; the timeout covers a CLI that died.
-        Quickshell.execDetached(["timeout", "5", "sh", "-c", 'printf %s "$1" > "$2"', "sh", text, out]);
-        out = "";
+        response = null;
+        if (text !== "") {
+            peer.write(text);
+            peer.flush();
+        }
+        peer.connected = false;
+    }
+
+    Component {
+        id: responseSocket
+
+        Socket {
+            id: peer
+
+            onConnectionStateChanged: {
+                if (connected)
+                    return;
+                if (root.response === peer) {
+                    root.response = null;
+                    root.abandoned();
+                }
+                peer.destroy();
+            }
+        }
     }
 
     FileView {

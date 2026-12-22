@@ -37,7 +37,15 @@ eval "$(sed '/^chezmoi apply/d' /src/tests/lib.sh)"
 mkdir -p /tmp/stub
 stub() { printf "#!/bin/sh\n%s\n" "$2" > "/tmp/stub/$1"; chmod +x "/tmp/stub/$1"; }
 stub slurp "cat /tmp/region"
-stub satty "cat > /tmp/satty.png; echo \"\$*\" > /tmp/satty.args"
+stub satty 'while [ "$1" != --output-filename ]; do [ "$#" -gt 0 ] || exit 1; shift; done; cat > "$2" && printf "%s\n" "$2" > /tmp/satty.path'
+stub ghostty 'printf "%s\n" "$@" > /tmp/ghostty.args
+while [ "$#" -gt 0 ]; do
+    if [ "$1" = -e ] && [ "$2" = yazi ] && [ "$3" = --chooser-file ]; then shift; exec "$@"; fi
+    shift
+done'
+stub yazi '[ "$1" = --chooser-file ] || exit 1
+if [ -f /tmp/wallpaper-choice ]; then cat /tmp/wallpaper-choice > "$2"; fi
+touch /tmp/wallpaper-picker-finished'
 stub hyprpicker "printf \"#9c9c9a\" | wl-copy; echo \"#9c9c9a\""
 stub wf-recorder "echo \"\$*\" > /tmp/recorder.args; exec python3 -c \"import signal; signal.signal(2, lambda *_: exit()); signal.pause()\""
 echo "0,0 400x40" > /tmp/region
@@ -51,7 +59,9 @@ holds_sleep() { [ "$(grep -E "^(inhibit|released)" /tmp/logind.log | tail -1)" =
 hint() { [ "$(grep "^hint" /tmp/logind.log | tail -1)" = "hint $1" ] || { cat /tmp/logind.log; false; }; }
 check "logind stand-in" busctl --system status org.freedesktop.login1
 
+export XDG_STATE_HOME=$HOME/custom-state
 qs -p "$shell" > /tmp/shell.log 2>&1 &
+shell_pid=$!
 wtype -s 600000 & # keeps the seat's keyboard alive between the short wtype calls
 ipc() { qs -p "$shell" ipc call "$@"; }
 state() { ipc shell status | python3 -c "import json,sys; s=json.load(sys.stdin); sys.exit(0 if ($1) else str($1) + ' ' + json.dumps(s)[:600])"; }
@@ -61,11 +71,39 @@ enter() { wtype -s 300 -k Return -s 300; }
 clip() { [ "$(wl-paste -n 2>&1)" = "$1" ] || { wl-paste; false; }; }
 shot() { sleep 0.5; grim "/out/$1.png"; }
 setting() { [ "$(gsettings get org.gnome.desktop.interface "$1")" = "'$2'" ]; }
+pixel() { grim -g "$1 1x1" -t ppm - | tail -c 3 | od -An -tx1 | tr -d ' \n'; }
+wallpaper_color() { [ "$(pixel '5,250')" = "$1" ]; }
 
 check "shell starts" state "s['bar']['visible']"
 check "mango state" state "s['mango']['tagCount'] == 9 and s['mango']['focused'] == 'HEADLESS-1'"
 check "mango layouts" state "'scroller' in s['mango']['layouts']"
 check "bar content fits" state "s['bar']['contentFits']"
+
+# Exercise the popout's parser in Qt's JS engine rather than Node.
+cp -r "$shell" /tmp/process-probe
+cat >/tmp/process-probe/probe.qml <<'QML'
+import QtQuick
+import Quickshell
+import qs.bar
+import qs.services
+
+ShellRoot {
+    ProcessList {}
+    Connections {
+        target: SystemUsage
+        function onProcessesChanged() {
+            if (SystemUsage.processes.length > 0)
+                console.info("process sample received");
+        }
+    }
+}
+QML
+qs -p /tmp/process-probe/probe.qml > /tmp/process-probe.log 2>&1 &
+probe_pid=$!
+check "process popout samples in Qt" grep -q "process sample received" /tmp/process-probe.log
+kill "$probe_pid" 2>/dev/null
+wait "$probe_pid" 2>/dev/null
+
 shot bar-dark
 ipc bar controls
 check "controls open" state "s['bar']['popout']['open']"
@@ -84,6 +122,21 @@ ipc launcher hide
 ipc shell toggleTheme
 check "dark mode" setting color-scheme prefer-dark
 check "dark mango colours" cmp "$HOME/.local/state/mango/theme.conf" "$HOME/.config/mango/themes/dark.conf"
+
+mkdir "$HOME/Directory with spaces"
+gio launch "$HOME/.local/share/applications/yazi.desktop" "file://$HOME/Directory%20with%20spaces"
+check "Yazi opens a local path" grep -Fx "$HOME/Directory with spaces" /tmp/ghostty.args
+
+background=$(pixel '5,250')
+printf 'P6\n1 1\n255\n\377\000\377' >/tmp/wallpaper.ppm
+ipc wallpaper set /tmp/wallpaper.ppm
+check "wallpaper displays" wallpaper_color ff00ff
+ipc wallpaper set ""
+check "clearing wallpaper restores the background" wallpaper_color "$background"
+ipc wallpaper set /tmp/wallpaper.ppm
+check "wallpaper displays again after clearing" wallpaper_color ff00ff
+ipc wallpaper set ""
+check "background restored again" wallpaper_color "$background"
 
 notify-send "hello" "from the test"
 check "notification popup" state "s['notifications']['popups'] == ['hello']"
@@ -115,6 +168,34 @@ type_in "bet"
 enter
 check "qs-dmenu answers" grep -qx beta /tmp/dmenu
 
+# Mark completion of the IPC handoff before reloading or terminating the shell.
+mkdir /tmp/dmenu-test
+cat >/tmp/dmenu-test/qs <<'SH'
+#!/bin/sh
+reply=$("$REAL_QS" "$@") || exit
+[ "$reply" = true ] && touch /tmp/dmenu-ready
+printf '%s\n' "$reply"
+SH
+chmod +x /tmp/dmenu-test/qs
+start_dmenu() {
+  rm -f /tmp/dmenu-ready
+  printf 'alpha\n' | REAL_QS=$(command -v qs) PATH=/tmp/dmenu-test:$PATH timeout 12 \
+    "$HOME/.local/bin/qs-dmenu" >/tmp/dmenu-disconnected &
+  dmenu_pid=$!
+  check "dmenu request accepted" test -e /tmp/dmenu-ready
+}
+dmenu_disconnected() {
+  if wait "$dmenu_pid"; then
+    return 1
+  else
+    [ "$?" = 1 ] && [ ! -s /tmp/dmenu-disconnected ]
+  fi
+}
+start_dmenu
+echo '// Reload while a dmenu caller is connected.' >> "$shell/shell.qml"
+if dmenu_disconnected; then ok "dmenu caller disconnects on reload"; else fail "dmenu caller disconnects on reload"; fi
+check "shell comes back after reload" state "s['bar']['visible']"
+
 ipc screenshot take screen
 check "screenshot saved" sh -c 'file "$HOME"/Pictures/Screenshots/*.png | grep "1280 x 720"'
 check "screenshot copied" sh -c 'wl-paste -l | grep image/png'
@@ -122,8 +203,15 @@ check "screenshot copied" sh -c 'wl-paste -l | grep image/png'
 rm "$HOME"/Pictures/Screenshots/*
 ipc screenshot take region
 check "region screenshot" sh -c 'file "$HOME"/Pictures/Screenshots/*.png | grep "400 x 40"'
+rm "$HOME"/Pictures/Screenshots/*
+# Start both captures just after a second boundary; the detached editor may save at any time.
+python3 -c 'import time; time.sleep(1.02 - time.time() % 1)'
 ipc screenshot take annotate
-check "annotate opens the editor" sh -c "file /tmp/satty.png | grep '400 x 40' && grep -- --output-filename /tmp/satty.args"
+ipc screenshot take screen
+check "annotate and screen save separate files" sh -c '
+    annotation=$(cat /tmp/satty.path) &&
+    file "$annotation" | grep -q "400 x 40" &&
+    file "$HOME"/Pictures/Screenshots/*.png | grep -q "1280 x 720"'
 ipc screenshot take pick
 check "colour copied" clip "#9c9c9a"
 
@@ -133,11 +221,20 @@ sleep 1
 ipc screenshot take ocr
 check "ocr copies text" sh -c "wl-paste | grep 'seventeen green bottles'"
 
+mkdir -p "$HOME/Videos"
+touch "$HOME/Videos/Recordings"
+ipc screenshot record screen
+check "recording reports an unwritable output path" state "'Recording failed' in s['notifications']['popups']"
+check "recorder never runs when output setup fails" test ! -e /tmp/recorder.args
+rm "$HOME/Videos/Recordings"
+
+ipc launcher toggle
+type_in "stop recording"
 ipc screenshot record screen
 check "recording starts" state "s['recording']"
-ipc screenshot stopRecording
-check "recording stops" state "not s['recording']"
 check "recorder arguments" grep -- "-o HEADLESS-1 -f .*mp4" /tmp/recorder.args
+enter
+check "open launcher offers Stop recording after index rebuild" state "not s['recording']"
 
 ipc bar toggle
 check "bar hides" state "not s['bar']['visible']"
@@ -157,10 +254,12 @@ check "password unlocks" state "not s['session']['locked'] and not s['session'][
 
 check "sleep waits for the lock screen" holds_sleep "inhibit sleep delay"
 check "unlocked hint" hint False
+touch /tmp/reject-hint
 logind TestSleep b true
 check "locks before sleep" state "s['session']['secure']"
 check "lets go of sleep once locked" holds_sleep released
-check "locked hint" hint True
+check "logind rejected the first lock hint" grep -qx "rejected hint True" /tmp/logind.log
+check "locked hint is retried without a state change" hint True
 logind TestSleep b false
 type_in "letmein"
 enter
@@ -212,6 +311,60 @@ check "password unlocks without a reader" state "not s['session']['locked']"
 quiet='org\.(bluez|freedesktop\.UPower)|quickshell\.(network|bluetooth|service\.(upower|powerprofiles|pipewire|polkit|sni|mpris))|File does not exist|qt\.qpa\.wayland\.textinput|qt\.qpa\.wayland.*wl_keyboard\.leave|host portal'
 sed 's/\x1b\[[0-9;]*m//g' /tmp/shell.log | grep -E 'WARN|ERROR' | grep -vE "$quiet" > /tmp/unexpected
 if [ -s /tmp/unexpected ]; then fail "clean shell log" "$(sort -u /tmp/unexpected | head -8)"; else ok "clean shell log"; fi
+
+choose_wallpaper() {
+  rm -f /tmp/wallpaper-picker-finished
+  ipc launcher toggle
+  type_in "set wallpaper"
+  enter
+  check "launcher opened the Yazi chooser" test -e /tmp/wallpaper-picker-finished
+}
+
+mkdir /tmp/wallpaper-rotation
+grim -g '5,250 1x1' /tmp/wallpaper-rotation/rotation.png
+python3 - "$shell/config.json" <<'PY'
+import json
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+config = json.loads(path.read_text())
+config["wallpaper"] = {"dir": "/tmp/wallpaper-rotation", "interval": 1}
+path.write_text(json.dumps(config))
+PY
+ipc shell reloadConfig
+check "wallpaper rotation started" state "s['wallpaper'] == '/tmp/wallpaper-rotation/rotation.png'"
+
+picked='/tmp/Picked #1%.ppm'
+printf 'P6\n1 1\n255\n\000\377\377' >"$picked"
+printf '%s' "$picked" >/tmp/wallpaper-choice
+choose_wallpaper
+check "chosen wallpaper displays on desktop" wallpaper_color 00ffff
+rm /tmp/wallpaper-choice
+choose_wallpaper
+check "cancelling preserves the chosen wallpaper" wallpaper_color 00ffff
+
+printf '%s' /tmp/region >/tmp/wallpaper-choice
+choose_wallpaper
+check "bad image is rejected" state "'Wallpaper not changed' in s['notifications']['popups']"
+check "bad image leaves the wallpaper intact" wallpaper_color 00ffff
+
+ipc session lock
+check "locks with selected wallpaper" state "s['session']['secure']"
+check "chosen wallpaper displays on lock screen" wallpaper_color 00ffff
+type_in "letmein"
+enter
+check "unlocks after wallpaper check" state "not s['session']['locked']"
+
+start_dmenu
+kill "$shell_pid"
+wait "$shell_pid" 2>/dev/null
+if dmenu_disconnected; then ok "dmenu caller disconnects on shell exit"; else fail "dmenu caller disconnects on shell exit"; fi
+qs -p "$shell" > /tmp/restarted-shell.log 2>&1 &
+check "shell starts again after exit" state "s['bar']['visible']"
+check "chosen wallpaper survives shell restart" wallpaper_color 00ffff
+ipc wallpaper next
+check "next wallpaper resumes rotation" state "s['wallpaper'] == '/tmp/wallpaper-rotation/rotation.png'"
 
 echo "smoke: $fails failed"
 
