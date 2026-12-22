@@ -17,15 +17,13 @@ Singleton {
     }
 
     function choose(): void {
-        if (picker.running)
-            return;
-        picker.exec(["sh", "-c",
-            'dir=$(mktemp -d) || exit 1; trap \'rm -rf -- "$dir"\' EXIT; '
-            + '[ -d "$1" ] || set -- "$HOME"; '
-            + 'ghostty --gtk-single-instance=false --quit-after-last-window-closed=true --class=file.picker '
-            + '--title="Choose wallpaper" -e yazi --chooser-file "$dir/choice" "$1" || exit; '
-            + 'if [ -s "$dir/choice" ]; then cat -- "$dir/choice"; fi',
-            "sh", Config.wallpaper.dir || Quickshell.env("HOME") + "/Pictures"]);
+        const home = Quickshell.env("HOME");
+        Quickshell.execDetached([home + "/.local/bin/qs-wallpaper-picker",
+            Config.wallpaper.dir || home + "/Pictures", Quickshell.shellPath("shell.qml")]);
+    }
+
+    function select(path: string): void {
+        validator.candidate = path;
     }
 
     function next(): void {
@@ -87,21 +85,6 @@ Singleton {
                 const images = text.split("\0").filter(path => /\.(png|jpe?g|webp|svg|bmp|gif)$/i.test(path)).sort();
                 root.pick(images);
             }
-        }
-    }
-
-    Process {
-        id: picker
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const path = text.split("\n", 1)[0];
-                if (path)
-                    validator.candidate = path;
-            }
-        }
-        onExited: code => {
-            if (code !== 0)
-                Notifs.post("Wallpaper picker failed", "Could not open Yazi", true);
         }
     }
 

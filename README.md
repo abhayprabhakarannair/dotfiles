@@ -21,6 +21,6 @@ rustup default stable && rustup component add rust-analyzer
 
 MangoWC + Quickshell, grey dark/light theme in BlexMono. `SUPER+SHIFT+t` or the bar's controls menu switches light and dark. Yazi is the file manager and file picker. `qs-dmenu` is a dmenu for scripts.
 
-Open the launcher with `SUPER+Space`, choose **Set wallpaper**, and press Enter on an image in Yazi. The same wallpaper is saved for all monitors and the lock screen. It stays selected after restart. If a wallpaper folder is configured, **Next wallpaper** resumes rotation.
+Open the launcher with `SUPER+Space`, choose **Set wallpaper**, and press Enter on one image in Yazi. Filenames containing newlines aren't supported. The same wallpaper is saved for all monitors and the lock screen. It stays selected after restart. If a wallpaper folder is configured, **Next wallpaper** resumes rotation.
 
 `tests/run` starts the desktop headless in a container and uses it; screenshots land in `tests/out`.

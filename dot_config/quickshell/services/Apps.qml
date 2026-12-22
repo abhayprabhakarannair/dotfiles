@@ -45,6 +45,7 @@ Singleton {
     }
 
     function search(query: string, limit: int): var {
+        // The mutable index does not itself invalidate QML search bindings.
         root.revision;
         return index.search(query, limit, Usage.scores());
     }

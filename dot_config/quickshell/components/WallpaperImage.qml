@@ -22,9 +22,9 @@ Item {
             load(front, "");
             load(back, "");
         } else if (!fade.running) {
+            // Don't replace the outgoing image while a fade is running.
             load(back, wanted);
         }
-        // Other changes wait for the fade; loading now would replace the image underneath.
     }
     Component.onCompleted: load(first, wanted)
 

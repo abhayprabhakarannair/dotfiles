@@ -16,10 +16,12 @@ XML = f"""<node>
   </method>
   <method name="TestSleep"><arg type="b" direction="in"/></method>
   <method name="TestSession"><arg type="s" direction="in"/><arg type="s" direction="in"/></method>
+  <method name="TestFailHint"/>
 </interface>
 <interface name="{LOGIN}.Session"><method name="SetLockedHint"><arg type="b" direction="in"/></method></interface>
 </node>"""
 log = open(sys.argv[1], "a", buffering=1)
+pending_hint = None
 
 
 def released(fd, _condition):
@@ -29,6 +31,7 @@ def released(fd, _condition):
 
 
 def call(bus, _sender, _path, _interface, method, args, invocation):
+    global pending_hint
     args = args.unpack()
     if method == "GetSession":
         invocation.return_value(GLib.Variant("(o)", (SESSION,)))
@@ -48,6 +51,17 @@ def call(bus, _sender, _path, _interface, method, args, invocation):
                 invocation.return_dbus_error(LOGIN + ".TestFailure", "temporary failure")
                 return
             print("hint", args[0], file=log)
+            if os.path.exists("/tmp/defer-hint-reply"):
+                os.unlink("/tmp/defer-hint-reply")
+                pending_hint = invocation
+                print("deferred hint", args[0], file=log)
+                return
+        elif method == "TestFailHint":
+            if pending_hint is None:
+                invocation.return_dbus_error(LOGIN + ".TestFailure", "no pending hint")
+                return
+            pending_hint.return_dbus_error(LOGIN + ".TestFailure", "reply lost after applying hint")
+            pending_hint = None
         elif method == "TestSleep":
             bus.emit_signal(None, ROOT, LOGIN + ".Manager", "PrepareForSleep", GLib.Variant("(b)", args))
         elif method == "TestSession":
