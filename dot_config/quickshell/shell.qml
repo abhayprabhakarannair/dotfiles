@@ -77,8 +77,8 @@ ShellRoot {
         function clipboard(): void { launcher.toggle("clipboard"); }
         function calc(): void { launcher.toggle("calc"); }
         function emoji(): void { launcher.toggle("emoji"); }
-        // Used by `qs-dmenu`: lines to choose from, a fifo to answer on, a prompt.
-        function dmenu(input: string, output: string, prompt: string): void { launcher.dmenu(input, output, prompt); }
+        // Used by `qs-dmenu`: lines to choose from, a response socket, a prompt.
+        function dmenu(input: string, address: string, prompt: string): bool { return launcher.dmenu(input, address, prompt); }
         function hide(): void { launcher.hide(); }
     }
 

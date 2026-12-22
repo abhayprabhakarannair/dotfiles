@@ -24,8 +24,14 @@ done
 grep -E "^(Warning|Error)" /tmp/qmllint | grep -vE "$known" > /tmp/ours
 if [ ! -s /tmp/qmllint ]; then fail "qmllint" "printed nothing"; elif [ -s /tmp/ours ]; then fail "qmllint" "$(cat /tmp/ours)"; else ok "qmllint"; fi
 
+syntax() {
+  case "$(head -n 1 "$1")" in
+    *python3*) python3 -c 'import ast, sys; ast.parse(open(sys.argv[1]).read(), filename=sys.argv[1])' "$1" ;;
+    *) bash -n "$1" ;;
+  esac
+}
 for f in /src/tests/run /src/tests/*.sh /src/dot_local/bin/* /src/*.sh; do
-  if bash -n "$f"; then ok "syntax ${f#/src/}"; else fail "syntax ${f#/src/}"; fi
+  if syntax "$f"; then ok "syntax ${f#/src/}"; else fail "syntax ${f#/src/}"; fi
 done
 
 while read -r cmd; do

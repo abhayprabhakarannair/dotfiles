@@ -35,7 +35,9 @@ function mebibytes(value) {
 // frame averages since boot; only the last is current.
 export function processes(text, cores, limit) {
     const lines = text.split("\n");
-    const frame = lines.findLastIndex(line => line.startsWith("top -"));
+    let frame = lines.length - 1;
+    while (frame >= 0 && !lines[frame].startsWith("top -"))
+        frame--;
     const groups = new Map();
     for (const line of lines.slice(frame + 1)) {
         const f = line.trim().split(/\s+/);

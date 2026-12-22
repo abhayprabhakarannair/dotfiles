@@ -42,6 +42,11 @@ def call(bus, _sender, _path, _interface, method, args, invocation):
         invocation.return_value_with_unix_fd_list(GLib.Variant("(h)", (0,)), fds)
     else:
         if method == "SetLockedHint":
+            if os.path.exists("/tmp/reject-hint"):
+                os.unlink("/tmp/reject-hint")
+                print("rejected hint", args[0], file=log)
+                invocation.return_dbus_error(LOGIN + ".TestFailure", "temporary failure")
+                return
             print("hint", args[0], file=log)
         elif method == "TestSleep":
             bus.emit_signal(None, ROOT, LOGIN + ".Manager", "PrepareForSleep", GLib.Variant("(b)", args))

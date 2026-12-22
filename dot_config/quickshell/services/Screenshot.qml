@@ -8,23 +8,23 @@ import "../lib/format.mjs" as Format
 Singleton {
     id: root
 
-    // $1 is the file to save, $2 the focused output, $3 the OCR languages.
+    // $file is the reserved output path, $2 the focused output, $3 the OCR languages.
     // Scripts print what the notification shows; no output means cancelled or failed.
     readonly property var kinds: ({
         region: {
             saves: true,
             done: "Screenshot copied",
-            script: 'g=$(slurp -d) && grim -g "$g" "$1" && wl-copy < "$1" && printf %s "$1"'
+            script: 'g=$(slurp -d) && grim -g "$g" "$file" && wl-copy < "$file" && printf %s "$file"'
         },
         screen: {
             saves: true,
             done: "Screenshot copied",
-            script: 'grim ${2:+-o "$2"} "$1" && wl-copy < "$1" && printf %s "$1"'
+            script: 'grim ${2:+-o "$2"} "$file" && wl-copy < "$file" && printf %s "$file"'
         },
         annotate: {
             saves: true,
             detached: true,
-            script: 'g=$(slurp -d) && grim -l 0 -g "$g" - | satty --filename - --output-filename "$1" --copy-command wl-copy --early-exit'
+            script: 'g=$(slurp -d) && grim -l 0 -g "$g" - | satty --filename - --output-filename "$file" --copy-command wl-copy --early-exit'
         },
         ocr: {
             done: "Text copied",
@@ -36,7 +36,6 @@ Singleton {
             script: 'hyprpicker -a -f hex'
         }
     })
-    property string file: ""
     property string current: ""
 
     function take(kind: string): void {
@@ -45,8 +44,10 @@ Singleton {
             console.warn("screenshot: unknown kind", kind);
             return;
         }
-        const path = Config.screenshot.dir + "/" + Qt.formatDateTime(new Date(), "yyyy-MM-dd_hh-mm-ss") + ".png";
-        const command = ["sh", "-c", (spec.saves ? 'mkdir -p "${1%/*}" && ' : "") + spec.script,
+        const path = Config.screenshot.dir + "/" + Qt.formatDateTime(new Date(), "yyyy-MM-dd_hh-mm-ss");
+        const reserve = 'mkdir -p "${1%/*}" && file=$(mktemp --suffix=.png -- "$1.XXXXXX") || exit 1; '
+            + 'trap \'[ -s "$file" ] || rm -f -- "$file"\' EXIT; ';
+        const command = ["sh", "-c", (spec.saves ? reserve : "") + spec.script,
             "sh", path, Mango.focusedName, Config.screenshot.ocrLanguages.join("+")];
         if (spec.detached) {
             Quickshell.execDetached(command);
@@ -55,7 +56,6 @@ Singleton {
         if (shot.running)
             return;
         current = kind;
-        file = path;
         shot.exec(command);
     }
 
@@ -69,7 +69,7 @@ Singleton {
                 const spec = root.kinds[root.current];
                 Notifs.post(spec.done, Format.truncate(Format.oneLine(output), 200), false);
                 if (spec.saves)
-                    Hooks.run("screenshot", { QS_FILE: root.file });
+                    Hooks.run("screenshot", { QS_FILE: output });
             }
         }
     }

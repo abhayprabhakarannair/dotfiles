@@ -27,6 +27,7 @@ PromptWindow {
         { name: "Copy text from screen", glyph: Icons.ocr, keywords: ["ocr", "read", "scan"], run: () => Screenshot.take("ocr") },
         { name: "Pick color", glyph: Icons.picker, keywords: ["colour", "eyedropper", "hex"], run: () => Screenshot.take("pick") },
         { name: "Toggle light/dark", glyph: Icons.night, keywords: ["theme", "dawn", "night", "mode"], run: Appearance.toggle },
+        { name: "Set wallpaper", glyph: Icons.wallpaper, keywords: ["background", "image", "choose"], run: Wallpapers.choose },
         { name: "Next wallpaper", glyph: Icons.wallpaper, keywords: ["background", "rotate"], run: Wallpapers.next },
         ...(Recorder.recording ? [
             { name: "Stop recording", glyph: Icons.stop, keywords: ["record", "video", "screencast"], run: Recorder.stop }
@@ -92,10 +93,18 @@ PromptWindow {
         value: root.activeMode === "calc" ? root.activeQuery : ""
     }
 
-    function dmenu(input: string, output: string, prompt: string): void {
+    Connections {
+        target: Dmenu
+
+        function onAbandoned(): void { root.hide(); }
+    }
+
+    function dmenu(input: string, address: string, prompt: string): bool {
         runChosen();
-        Dmenu.request(input, output, prompt);
+        if (!Dmenu.request(input, address, prompt))
+            return false;
         show("dmenu");
+        return true;
     }
 
     function show(name: string): void {

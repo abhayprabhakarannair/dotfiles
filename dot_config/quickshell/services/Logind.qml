@@ -37,9 +37,10 @@ Singleton {
     }
 
     function sendHint(): void {
-        if (session === "" || hint.running || hint.sent === lockedHint)
+        if (session === "" || hint.running || (hint.sentSession === session && hint.sent === lockedHint))
             return;
-        hint.sent = lockedHint;
+        hint.targetSession = session;
+        hint.targetLocked = lockedHint;
         hint.exec(["busctl", "--system", "call", service, session, service + ".Session", "SetLockedHint", "b", String(lockedHint)]);
     }
 
@@ -74,8 +75,25 @@ Singleton {
 
     Process {
         id: hint
-        property var sent: null
-        onExited: root.sendHint()
+        property string targetSession: ""
+        property bool targetLocked: false
+        property string sentSession: ""
+        property bool sent: false
+        onExited: code => {
+            if (code === 0) {
+                sentSession = targetSession;
+                sent = targetLocked;
+                root.sendHint();
+            } else {
+                hintRetry.restart();
+            }
+        }
+    }
+
+    Timer {
+        id: hintRetry
+        interval: 1000
+        onTriggered: root.sendHint()
     }
 
     Timer {

@@ -9,8 +9,10 @@ gio
 grim
 gsettings
 hyprpicker
+mktemp
 notify-send
 pw-play
+python3
 qalc
 qs
 satty
