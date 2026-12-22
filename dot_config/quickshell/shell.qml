@@ -109,7 +109,6 @@ ShellRoot {
         target: "wallpaper"
 
         function next(): void { Wallpapers.next(); }
-        function select(path: string): void { Wallpapers.select(path); }
         function set(path: string): void { Wallpapers.set(path); }
         function current(): string { return Wallpapers.current.toString(); }
     }

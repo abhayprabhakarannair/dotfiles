@@ -1,7 +1,6 @@
 #!/bin/sh
 # Keep Yazi and its result handler together across Quickshell reloads.
 start=$1
-shell=$2
 runtime=${XDG_RUNTIME_DIR:?}
 
 notify() {
@@ -10,7 +9,7 @@ notify() {
 
 exec 9>"$runtime/qs-wallpaper.lock"
 flock -n 9 || exit 0
-dir=$(mktemp -d "$runtime/qs-wallpaper.XXXXXX") || {
+dir=$(mktemp -d "$runtime/qs-wallpaper.XXXXXXXXXXXX") || {
     notify 'Wallpaper picker failed' 'Could not create a chooser directory'
     exit 1
 }
@@ -29,7 +28,9 @@ if IFS= read -r path <"$dir/choice"; then
     notify 'Wallpaper not changed' 'Choose one image whose filename has no newline'
     exit 1
 fi
-if ! qs -p "$shell" ipc call wallpaper select "$path"; then
-    notify 'Wallpaper not changed' 'Could not send the selection to Quickshell'
+# Publish atomically so Quickshell can pick it up even after reloading.
+if ! { printf '%s\n%s' "${dir##*/}" "$path" >"$dir/request" &&
+    mv -fT -- "$dir/request" "$runtime/qs-wallpaper-choice"; }; then
+    notify 'Wallpaper not changed' 'Could not hand off the selection to Quickshell'
     exit 1
 fi

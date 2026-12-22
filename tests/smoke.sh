@@ -38,7 +38,7 @@ mkdir -p /tmp/stub
 stub() { printf "#!/bin/sh\n%s\n" "$2" > "/tmp/stub/$1"; chmod +x "/tmp/stub/$1"; }
 stub slurp 'case "$(cat /tmp/slurp-mode 2>/dev/null)" in
     cancel) echo "selection cancelled" >&2; exit 1 ;;
-    fail) echo "failed to create display" >&2; exit 1 ;;
+    fail) printf "%s\n" "Wayland protocol error" "selection cancelled" >&2; exit 1 ;;
 esac
 cat /tmp/region'
 stub satty 'while [ "$1" != --output-filename ]; do [ "$#" -gt 0 ] || exit 1; shift; done; cat > "$2" && printf "%s\n" "$2" > /tmp/satty.path'
@@ -55,6 +55,10 @@ stub hyprpicker "printf \"#9c9c9a\" | wl-copy; echo \"#9c9c9a\""
 stub wf-recorder "echo \"\$*\" > /tmp/recorder.args; exec python3 -c \"import signal; signal.signal(2, lambda *_: exit()); signal.pause()\""
 echo "0,0 400x40" > /tmp/region
 stub systemctl "echo \"\$*\" >> /tmp/systemctl.args"
+REAL_NOTIFY_SEND=$(command -v notify-send)
+export REAL_NOTIFY_SEND
+stub notify-send 'if [ "$4" = "Recording failed" ]; then printf "%s\n" "$5" >> /tmp/recording-errors; fi
+exec "$REAL_NOTIFY_SEND" "$@"'
 PATH=/tmp/stub:$PATH
 
 export DBUS_SYSTEM_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS
@@ -229,6 +233,7 @@ check "ocr copies text" sh -c "wl-paste | grep 'seventeen green bottles'"
 echo fail >/tmp/slurp-mode
 ipc screenshot record region
 check "region selector failure is reported" state "s['notifications']['popups'].count('Recording failed') == 1"
+check "region dispatch diagnostic is preserved" grep -qx "Wayland protocol error" /tmp/recording-errors
 check "selector failure does not start the recorder" test ! -e /tmp/recorder.args
 
 mkdir -p "$HOME/Videos"
@@ -410,15 +415,34 @@ type_in "letmein"
 enter
 check "unlocks after wallpaper check" state "not s['session']['locked']"
 
+saved_wallpaper() {
+  python3 -c 'import json, os, pathlib, sys
+state = next(pathlib.Path(os.environ["XDG_STATE_HOME"]).rglob("wallpaper.json"))
+sys.exit(json.loads(state.read_text())["selection"] != sys.argv[1])' "$1"
+}
+check "chosen wallpaper is saved to disk" saved_wallpaper "$picked"
+printf '%s' "$prefix" >/tmp/wallpaper-choice
+touch /tmp/hold-wallpaper-picker
+start_wallpaper_picker
 start_dmenu
 kill "$shell_pid"
 wait "$shell_pid" 2>/dev/null
 if dmenu_disconnected; then ok "dmenu caller disconnects on shell exit"; else fail "dmenu caller disconnects on shell exit"; fi
+rm /tmp/hold-wallpaper-picker
+check "chooser finishes with no shell to receive the result" picker_closed
 qs -p "$shell" > /tmp/restarted-shell.log 2>&1 &
+shell_pid=$!
 check "shell starts again after exit" state "s['bar']['visible']"
-check "chosen wallpaper survives shell restart" wallpaper_color 00ffff
+check "unacknowledged choice is applied after restart" wallpaper_color ff00ff
 ipc wallpaper next
 check "next wallpaper resumes rotation" state "s['wallpaper'] == '/tmp/wallpaper-rotation/rotation.png'"
+check "resumed rotation is saved to disk" saved_wallpaper ""
+
+start_dmenu
+echo '// Reload after returning to wallpaper rotation.' >> "$shell/shell.qml"
+if dmenu_disconnected; then ok "shell reloaded after resuming rotation"; else fail "shell reloaded after resuming rotation"; fi
+sleep 1 # Give any replayed choice time to finish image validation.
+check "handled choice is not replayed on reload" state "s['wallpaper'] == '/tmp/wallpaper-rotation/rotation.png'"
 
 echo "smoke: $fails failed"
 
