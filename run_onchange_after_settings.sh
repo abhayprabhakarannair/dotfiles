@@ -1,5 +1,7 @@
 #!/bin/sh
 # Sorts after install-mise.sh, so failing here doesn't keep mise from being installed.
+set -e
+
 command -v gsettings >/dev/null 2>&1 || exit 0
 # Without a session bus, as over SSH, gsettings saves nothing and still exits 0.
 if [ -z "$DBUS_SESSION_BUS_ADDRESS" ] && ! [ -S "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/bus" ]; then
@@ -10,18 +12,22 @@ fi
 gio mime inode/directory yazi.desktop >/dev/null 2>&1 || true
 
 s=org.gnome.desktop.interface
-if [ "$(gsettings get $s color-scheme)" = "'default'" ]; then
-    gsettings set $s color-scheme prefer-dark
-    gsettings set $s gtk-theme adw-gtk3-dark
-    gsettings set $s icon-theme Papirus-Dark
-fi
-gsettings set $s font-name 'Inter 11'
-gsettings set $s monospace-font-name 'BlexMono Nerd Font 11'
-gsettings set $s cursor-theme Bibata-Modern-Classic
-gsettings set $s cursor-size 24
+save_setting() {
+    gsettings set "$s" "$1" "$2"
+    if [ "$(gsettings get "$s" "$1")" != "$2" ]; then
+        echo "desktop setting was not saved: $1" >&2
+        exit 1
+    fi
+}
 
-# chezmoi won't run this again once it succeeds.
-if [ "$(gsettings get $s cursor-theme)" != "'Bibata-Modern-Classic'" ]; then
-    echo "desktop settings were not saved" >&2
-    exit 1
+color_scheme=$(gsettings get "$s" color-scheme)
+if [ "$color_scheme" = "'default'" ]; then
+    save_setting gtk-theme "'adw-gtk3-dark'"
+    save_setting icon-theme "'Papirus-Dark'"
+    # Keep the defaults eligible for a retry until all three writes succeed.
+    save_setting color-scheme "'prefer-dark'"
 fi
+save_setting font-name "'Inter 11'"
+save_setting monospace-font-name "'BlexMono Nerd Font 11'"
+save_setting cursor-theme "'Bibata-Modern-Classic'"
+save_setting cursor-size 24
