@@ -18,10 +18,14 @@ XML = f"""<node>
   <method name="TestSession"><arg type="s" direction="in"/><arg type="s" direction="in"/></method>
   <method name="TestFailHint"/>
 </interface>
-<interface name="{LOGIN}.Session"><method name="SetLockedHint"><arg type="b" direction="in"/></method></interface>
+<interface name="{LOGIN}.Session">
+  <method name="SetLockedHint"><arg type="b" direction="in"/></method>
+  <property name="LockedHint" type="b" access="read"/>
+</interface>
 </node>"""
 log = open(sys.argv[1], "a", buffering=1)
 pending_hint = None
+locked_hint = False
 
 
 def released(fd, _condition):
@@ -31,7 +35,7 @@ def released(fd, _condition):
 
 
 def call(bus, _sender, _path, _interface, method, args, invocation):
-    global pending_hint
+    global pending_hint, locked_hint
     args = args.unpack()
     if method == "GetSession":
         invocation.return_value(GLib.Variant("(o)", (SESSION,)))
@@ -50,6 +54,7 @@ def call(bus, _sender, _path, _interface, method, args, invocation):
                 print("rejected hint", args[0], file=log)
                 invocation.return_dbus_error(LOGIN + ".TestFailure", "temporary failure")
                 return
+            locked_hint = args[0]
             print("hint", args[0], file=log)
             if os.path.exists("/tmp/defer-hint-reply"):
                 os.unlink("/tmp/defer-hint-reply")
@@ -69,10 +74,14 @@ def call(bus, _sender, _path, _interface, method, args, invocation):
         invocation.return_value(None)
 
 
+def get(_bus, _sender, _path, _interface, _property):
+    return GLib.Variant("b", locked_hint)
+
+
 def serve(bus, _name):
     manager, session = Gio.DBusNodeInfo.new_for_xml(XML).interfaces
     bus.register_object(ROOT, manager, call, None, None)
-    bus.register_object(SESSION, session, call, None, None)
+    bus.register_object(SESSION, session, call, get, None)
 
 
 Gio.bus_own_name(Gio.BusType.SESSION, LOGIN, Gio.BusNameOwnerFlags.NONE, serve, None, None)

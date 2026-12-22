@@ -1,7 +1,8 @@
 vim.g.mapleader = " "
 vim.g.maplocalleader = " "
 
-require("vim._core.ui2").enable({})
+-- Not a public module, so it may be missing from other versions.
+pcall(function() require("vim._core.ui2").enable({}) end)
 
 local o = vim.opt
 o.number = true
@@ -32,39 +33,12 @@ o.pumheight = 12
 
 vim.cmd.colorscheme("grey")
 
-vim.pack.add({
-    "https://github.com/ibhagwan/fzf-lua",
-    "https://github.com/nvim-mini/mini.icons",
-})
-
-require("mini.icons").setup()
-MiniIcons.mock_nvim_web_devicons()
-
-local fzf = require("fzf-lua")
-fzf.setup({ fzf_colors = true })
-fzf.register_ui_select()
-
 local map = vim.keymap.set
 map("n", "<Esc>", "<Cmd>nohlsearch<CR>")
 map("n", "<C-h>", "<C-w>h")
 map("n", "<C-j>", "<C-w>j")
 map("n", "<C-k>", "<C-w>k")
 map("n", "<C-l>", "<C-w>l")
-
-map("n", "<leader>f", fzf.files, { desc = "Files" })
-map("n", "<leader>g", fzf.live_grep, { desc = "Grep" })
-map("n", "<leader>w", fzf.grep_cword, { desc = "Grep word" })
-map("n", "<leader>b", fzf.buffers, { desc = "Buffers" })
-map("n", "<leader>o", fzf.oldfiles, { desc = "Recent files" })
-map("n", "<leader>h", fzf.helptags, { desc = "Help" })
-map("n", "<leader>k", fzf.keymaps, { desc = "Keymaps" })
-map("n", "<leader>d", fzf.diagnostics_document, { desc = "Diagnostics" })
-map("n", "<leader>D", fzf.diagnostics_workspace, { desc = "Workspace diagnostics" })
-map("n", "<leader>s", fzf.lsp_document_symbols, { desc = "Symbols" })
-map("n", "<leader>S", fzf.lsp_live_workspace_symbols, { desc = "Workspace symbols" })
-map("n", "<leader>G", fzf.git_status, { desc = "Git status" })
-map("n", "<leader>r", fzf.resume, { desc = "Resume picker" })
-map("n", "<leader>/", fzf.blines, { desc = "Search buffer" })
 
 vim.diagnostic.config({
     virtual_text = true,
@@ -83,6 +57,7 @@ for name, bin in pairs(servers) do
     end
 end
 
+local fzf
 local group = vim.api.nvim_create_augroup("config", {})
 
 vim.api.nvim_create_autocmd("LspAttach", {
@@ -91,9 +66,11 @@ vim.api.nvim_create_autocmd("LspAttach", {
         local client = assert(vim.lsp.get_client_by_id(ev.data.client_id))
         local buf = ev.buf
 
-        map("n", "gd", fzf.lsp_definitions, { buffer = buf, desc = "Definition" })
-        map("n", "grr", fzf.lsp_references, { buffer = buf, desc = "References" })
-        map("n", "gri", fzf.lsp_implementations, { buffer = buf, desc = "Implementations" })
+        map("n", "gd", fzf and fzf.lsp_definitions or vim.lsp.buf.definition, { buffer = buf, desc = "Definition" })
+        if fzf then
+            map("n", "grr", fzf.lsp_references, { buffer = buf, desc = "References" })
+            map("n", "gri", fzf.lsp_implementations, { buffer = buf, desc = "Implementations" })
+        end
 
         if client:supports_method("textDocument/completion") then
             vim.lsp.completion.enable(true, client.id, buf, { autotrigger = true })
@@ -137,3 +114,36 @@ vim.api.nvim_create_autocmd("BufReadPost", {
         end
     end,
 })
+
+-- Last, because installing them needs the network and the rest doesn't need them.
+local loaded, problem = pcall(function()
+    vim.pack.add({
+        "https://github.com/ibhagwan/fzf-lua",
+        "https://github.com/nvim-mini/mini.icons",
+    })
+
+    require("mini.icons").setup()
+    MiniIcons.mock_nvim_web_devicons()
+
+    fzf = require("fzf-lua")
+    fzf.setup({ fzf_colors = true })
+    fzf.register_ui_select()
+
+    map("n", "<leader>f", fzf.files, { desc = "Files" })
+    map("n", "<leader>g", fzf.live_grep, { desc = "Grep" })
+    map("n", "<leader>w", fzf.grep_cword, { desc = "Grep word" })
+    map("n", "<leader>b", fzf.buffers, { desc = "Buffers" })
+    map("n", "<leader>o", fzf.oldfiles, { desc = "Recent files" })
+    map("n", "<leader>h", fzf.helptags, { desc = "Help" })
+    map("n", "<leader>k", fzf.keymaps, { desc = "Keymaps" })
+    map("n", "<leader>d", fzf.diagnostics_document, { desc = "Diagnostics" })
+    map("n", "<leader>D", fzf.diagnostics_workspace, { desc = "Workspace diagnostics" })
+    map("n", "<leader>s", fzf.lsp_document_symbols, { desc = "Symbols" })
+    map("n", "<leader>S", fzf.lsp_live_workspace_symbols, { desc = "Workspace symbols" })
+    map("n", "<leader>G", fzf.git_status, { desc = "Git status" })
+    map("n", "<leader>r", fzf.resume, { desc = "Resume picker" })
+    map("n", "<leader>/", fzf.blines, { desc = "Search buffer" })
+end)
+if not loaded then
+    vim.notify("plugins are unavailable: " .. problem, vim.log.levels.WARN)
+end

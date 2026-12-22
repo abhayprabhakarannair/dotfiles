@@ -27,15 +27,18 @@ export WAYLAND_DISPLAY
 SWAYSOCK=$(find "$XDG_RUNTIME_DIR" -maxdepth 1 -type s -name 'sway-ipc.*.sock' -print -quit)
 export SWAYSOCK
 picker_running() { swaymsg -t get_tree | grep -q '"app_id": "file.picker"'; }
-choice="$XDG_RUNTIME_DIR/qs-wallpaper-choice"
-valid_choice() { [ -f "$choice" ] && [ "$(tail -n +2 "$choice")" = "$image" ]; }
+mkdir /tmp/stub
+printf '#!/bin/sh\nprintf "%%s\\n" "$@" > /tmp/qs.args\n' > /tmp/stub/qs
+chmod +x /tmp/stub/qs
+PATH=/tmp/stub:$PATH
+valid_choice() { [ "$(cat /tmp/qs.args)" = "$(printf '%s\n' ipc call wallpaper set "$image")" ]; }
 
 timeout 30 "$HOME/.local/bin/qs-wallpaper-picker" "$HOME/Pictures" > /tmp/chooser.log 2>&1 &
 picker=$!
 check "Ghostty opened the picker window" picker_running
 if [ "$fails" -eq 0 ]; then
   wtype -s 1000 -k Return || fail "selecting the image"
-  check "Yazi publishes the selected path unchanged" valid_choice
+  check "the selected path is handed over unchanged" valid_choice
 fi
 if [ "$fails" -ne 0 ]; then
   kill "$picker" 2>/dev/null || :

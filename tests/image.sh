@@ -8,6 +8,9 @@ done < /src/tests/commands.txt
 for module in Quickshell; do
   [ -e "/usr/lib64/qt6/qml/$module/qmldir" ] || { echo "FAIL  missing QML module: $module"; missing=1; }
 done
-[ -e /usr/share/unicode/emoji/emoji-test.txt ] || { echo "FAIL  missing emoji data"; missing=1; }
+for file in /usr/share/unicode/emoji/emoji-test.txt /usr/share/tesseract/tessdata/eng.traineddata \
+  /usr/share/xdg-desktop-portal-termfilechooser/yazi-wrapper.sh; do
+  [ -e "$file" ] || { echo "FAIL  missing file: $file"; missing=1; }
+done
 [ $missing = 1 ] || echo "ok    image provides everything"
 exit $missing

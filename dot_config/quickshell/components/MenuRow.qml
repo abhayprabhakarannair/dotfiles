@@ -26,12 +26,25 @@ MouseArea {
     property color glyphColor: mark === MenuRow.None ? Theme.foreground
         : checked ? Theme.foreground : Theme.muted
     property color textColor: Theme.foreground
+    readonly property bool armed: disarm.running
+
+    // For actions that can't be undone: true only when asked twice in a row.
+    function confirmed(): bool {
+        const again = armed;
+        again ? disarm.stop() : disarm.start();
+        return again;
+    }
 
     implicitWidth: row.implicitWidth + Theme.inset * 2
     implicitHeight: Theme.cellHeight
     hoverEnabled: true
     cursorShape: Qt.PointingHandCursor
     onClicked: mouse => triggered(mouse.button === Qt.RightButton)
+
+    Timer {
+        id: disarm
+        interval: 3000
+    }
 
     HoverFill {
         active: root.menu?.keyRow ? root.menu.keyRow === root : root.containsMouse

@@ -37,10 +37,14 @@ Menu {
             glyph: Icons.wifi(strength)
             glyphColor: Theme.signal(strength)
             text: modelData.name
-            detail: modelData.stateChanging ? "…" : (modelData.connected ? "connected " : Network.secured(modelData) ? "" : "open ") + strength + "%"
+            detail: armed ? "again to forget" : modelData.stateChanging ? "…" : (modelData.connected ? "connected " : Network.secured(modelData) ? "" : "open ") + strength + "%"
             acceptedButtons: Qt.LeftButton | Qt.RightButton
-            onTriggered: secondary => secondary
-                ? Network.forget(modelData) : Network.choose(modelData)
+            onTriggered: secondary => {
+                if (!secondary)
+                    Network.choose(modelData);
+                else if (modelData.known && confirmed())
+                    Network.forget(modelData);
+            }
         }
     }
 }

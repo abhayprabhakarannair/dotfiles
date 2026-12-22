@@ -55,6 +55,7 @@ Scope {
                     header: Qt.formatDateTime(clock.date, Config.clock.format)
                     detail: Qt.formatDateTime(clock.date, Config.clock.dateFormat)
                     placeholder: "password"
+                    ready: !Session.checking
                     status: Session.checking ? "checking…" : Session.failure
                     error: !Session.checking && Session.failure.length > 0
                     finger: Fingerprint.status

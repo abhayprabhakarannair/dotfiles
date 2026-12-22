@@ -10,9 +10,11 @@ Singleton {
 
     readonly property string directory: Config.wallpaper.dir
     readonly property bool rotating: directory !== ""
-    readonly property string current: state.selection || (rotating ? state.path : "") || Config.wallpaper.file
+    // A saved image that no longer loads, so something else shows instead.
+    property string missing: ""
+    readonly property string selection: state.selection === missing ? "" : state.selection
+    readonly property string current: selection || (rotating ? state.path : "") || Config.wallpaper.file
     readonly property string currentUrl: imageUrl(current)
-    readonly property string choiceFile: Quickshell.env("XDG_RUNTIME_DIR") + "/qs-wallpaper-choice"
 
     function imageUrl(path: string): string {
         return path.startsWith("/") ? "file://" + path.split("/").map(encodeURIComponent).join("/") : path;
@@ -28,21 +30,24 @@ Singleton {
         scan(false);
     }
 
-    function finishChoice(): void {
-        if (validator.request !== "") {
-            state.handledChoice = validator.request;
-            validator.request = "";
-            validator.candidate = "";
+    function set(path: string): void {
+        if (path === "") {
+            checker.path = "";
+            apply("");
+        } else {
+            check(path, true);
         }
     }
 
-    function set(path: string): void {
-        finishChoice();
-        apply(path);
+    function check(path: string, saving: bool): void {
+        checker.path = "";
+        checker.saving = saving;
+        checker.path = path;
     }
 
     function apply(path: string): void {
         state.selection = path;
+        missing = "";
         stateFile.writeAdapter();
         Hooks.run("wallpaperChanged", { QS_FILE: current });
     }
@@ -71,7 +76,7 @@ Singleton {
     }
 
     function start(): void {
-        if (!state.selection)
+        if (!selection)
             scan(true);
     }
 
@@ -79,7 +84,7 @@ Singleton {
 
     Timer {
         interval: Config.wallpaper.interval * 1000
-        running: root.rotating && state.selection === "" && Config.wallpaper.interval > 0
+        running: root.rotating && root.selection === "" && Config.wallpaper.interval > 0
         repeat: true
         onTriggered: root.next()
     }
@@ -100,60 +105,23 @@ Singleton {
         }
     }
 
-    FileView {
-        id: mailbox
-        path: root.choiceFile
-        printErrors: false
-        watchChanges: true
-
-        property bool reading: true // FileView preloads the first read.
-        property bool changed: false
-
-        function readPending(): void {
-            if (!reading && changed) {
-                changed = false;
-                reading = true;
-                reload();
-            }
-        }
-
-        function readFinished(): void {
-            reading = false;
-            // FileView clears its in-flight operation after emitting the completion signal.
-            Qt.callLater(mailbox.readPending);
-        }
-
-        onFileChanged: {
-            changed = true;
-            readPending();
-        }
-        onLoadFailed: readFinished()
-        onLoaded: {
-            readFinished();
-            const choice = text();
-            const end = choice.indexOf("\n");
-            const request = choice.slice(0, end);
-            if (end > 0 && request !== state.handledChoice && request !== validator.request) {
-                validator.request = request;
-                validator.candidate = choice.slice(end + 1);
-            }
-        }
-    }
-
+    // Loads an image before it is saved, and the saved one at startup.
     Image {
-        id: validator
-        property string request: ""
-        property string candidate: ""
-        source: root.imageUrl(candidate)
+        id: checker
+        property string path: ""
+        property bool saving: false
+        source: root.imageUrl(path)
         sourceSize: Qt.size(1, 1)
         asynchronous: true
+        cache: false
         onStatusChanged: {
-            if (status === Image.Ready) {
-                root.set(candidate);
-            } else if (status === Image.Error) {
-                root.finishChoice();
-                stateFile.writeAdapter();
+            if (status === Image.Ready && saving) {
+                root.apply(path);
+            } else if (status === Image.Error && saving) {
                 Notifs.post("Wallpaper not changed", "Choose a readable image file", true);
+            } else if (status === Image.Error) {
+                root.missing = path;
+                root.start();
             }
         }
     }
@@ -164,15 +132,13 @@ Singleton {
         blockLoading: true
         Component.onCompleted: text()
         onSaveFailed: Notifs.post("Wallpaper not saved", "Could not save the wallpaper state", true)
-        onLoaded: if (root.rotating) root.start()
-        onLoadFailed: if (root.rotating) root.start()
+        onLoaded: state.selection ? root.check(state.selection, false) : root.start()
+        onLoadFailed: root.start()
 
         JsonAdapter {
             id: state
             property string path: ""
             property string selection: ""
-            // Commit the acknowledgement and wallpaper selection in the same atomic write.
-            property string handledChoice: ""
         }
     }
 }

@@ -60,7 +60,8 @@ echo "0,0 400x40" > /tmp/region
 stub systemctl "echo \"\$*\" >> /tmp/systemctl.args"
 REAL_NOTIFY_SEND=$(command -v notify-send)
 export REAL_NOTIFY_SEND
-stub notify-send 'if [ "$4" = "Recording failed" ]; then printf "%s\n" "$5" >> /tmp/recording-errors; fi
+stub notify-send 'printf "%s|%s\n" "$4" "$5" >> /tmp/notifications
+if [ "$4" = "Recording failed" ]; then printf "%s\n" "$5" >> /tmp/recording-errors; fi
 exec "$REAL_NOTIFY_SEND" "$@"'
 PATH=/tmp/stub:$PATH
 
@@ -81,6 +82,7 @@ state() { ipc shell status | python3 -c "import json,sys; s=json.load(sys.stdin)
 type_in() { wtype -s 700 "$1" -s 500; }
 enter() { wtype -s 300 -k Return -s 300; }
 clip() { [ "$(wl-paste -n 2>&1)" = "$1" ] || { wl-paste; false; }; }
+notified() { [ "$(grep -cF -- "$1" /tmp/notifications)" -eq "$2" ] || { cat /tmp/notifications; false; }; }
 shot() { sleep 0.5; grim "/out/$1.png"; }
 setting() { [ "$(gsettings get org.gnome.desktop.interface "$1")" = "'$2'" ]; }
 pixel() { grim -g "$1 1x1" -t ppm - | tail -c 3 | od -An -tx1 | tr -d ' \n'; }
@@ -91,16 +93,37 @@ check "mango state" state "s['mango']['tagCount'] == 9 and s['mango']['focused']
 check "mango layouts" state "'scroller' in s['mango']['layouts']"
 check "bar content fits" state "s['bar']['contentFits']"
 
+tag_is() { state "[t['id'] for t in s['mango']['monitors'][0]['tags'] if t['active']] == [$1]"; }
+mango_says() { python3 -c 'import os, socket, sys
+s = socket.socket(socket.AF_UNIX)
+s.connect(os.environ["MANGO_INSTANCE_SIGNATURE"])
+s.sendall((sys.argv[1] + "\n").encode())
+print(s.makefile().readline())' "$1"; }
+mango_says "dispatch view,2" >/dev/null
+check "tags follow mango" tag_is 2
+if [ "$COMPOSITOR" = sway ]; then
+  mango_says "test drop" >/dev/null
+  mango_says "dispatch view,3" >/dev/null
+  check "tags follow mango after a dropped connection" tag_is 3
+fi
+mango_says "dispatch view,1" >/dev/null
+check "tags follow mango back" tag_is 1
+
 # Exercise the popout's parser in Qt's JS engine rather than Node.
 cp -r "$shell" /tmp/process-probe
 cat >/tmp/process-probe/probe.qml <<'QML'
 import QtQuick
 import Quickshell
 import qs.bar
+import qs.components
 import qs.services
 
 ShellRoot {
     ProcessList {}
+    MenuRow {
+        id: row
+        Component.onCompleted: console.info("confirmed", row.confirmed(), row.confirmed(), row.confirmed());
+    }
     Connections {
         target: SystemUsage
         function onProcessesChanged() {
@@ -113,9 +136,53 @@ QML
 qs -p /tmp/process-probe/probe.qml > /tmp/process-probe.log 2>&1 &
 probe_pid=$!
 check "process popout samples in Qt" grep -q "process sample received" /tmp/process-probe.log
+check "forgetting takes two requests" grep -q "confirmed false true false" /tmp/process-probe.log
 kill "$probe_pid" 2>/dev/null
 wait "$probe_pid" 2>/dev/null
 
+# The window launcher has to find windows opened and renamed before and while it is open.
+cat >/tmp/process-probe/windows.qml <<'QML'
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Quickshell.Wayland
+
+ShellRoot {
+    FloatingWindow { id: first; title: "alpha probe" }
+    FloatingWindow { title: "beta probe" }
+    IpcHandler {
+        target: "probe"
+        function rename(title: string): void { first.title = title; }
+        function active(): string { return ToplevelManager.activeToplevel?.title ?? ""; }
+    }
+}
+QML
+qs -p /tmp/process-probe/windows.qml > /tmp/windows-probe.log 2>&1 &
+probe_pid=$!
+probe() { qs -p /tmp/process-probe/windows.qml ipc call probe "$@"; }
+active_window() { probe active | grep -qx "$1"; }
+check "probe windows open" active_window ".* probe"
+ipc launcher windows
+type_in "beta"
+enter
+check "window launcher focuses a window" active_window "beta probe"
+ipc launcher windows
+sleep 0.5
+probe rename "gamma probe"
+type_in "gamma"
+enter
+check "window launcher follows a rename while open" active_window "gamma probe"
+probe rename "delta probe"
+ipc launcher windows
+type_in "beta"
+enter
+check "window launcher switches back" active_window "beta probe"
+ipc launcher windows
+type_in "delta"
+enter
+check "window launcher knows a rename from while it was closed" active_window "delta probe"
+kill "$probe_pid" 2>/dev/null
+wait "$probe_pid" 2>/dev/null
 shot bar-dark
 ipc bar controls
 check "controls open" state "s['bar']['popout']['open']"
@@ -256,14 +323,35 @@ check "ocr copies text" sh -c "wl-paste | grep 'seventeen green bottles'"
 
 echo fail >/tmp/slurp-mode
 ipc screenshot record region
-check "region selector failure is reported" state "s['notifications']['popups'].count('Recording failed') == 1"
+check "region selector failure is reported" notified "Recording failed|" 1
 check "region dispatch diagnostic is preserved" grep -qx "Wayland protocol error" /tmp/recording-errors
 check "selector failure does not start the recorder" test ! -e /tmp/recorder.args
+
+ipc screenshot take region
+check "screenshot selector failure is reported" notified "Screenshot failed|Wayland protocol error" 1
+ipc screenshot take annotate
+check "annotate selector failure is reported" notified "Screenshot failed|Could not select a region" 1
+echo cancel >/tmp/slurp-mode
+ipc screenshot take region
+ipc screenshot take annotate
+sleep 1
+rm /tmp/slurp-mode
+echo "600,600 40x40" > /tmp/region
+ipc screenshot take ocr
+check "ocr without text is reported" notified "Screenshot failed|No text found" 1
+stub grim 'echo "no output found" >&2; exit 1'
+hash -r
+ipc screenshot take screen
+check "grim failure is reported" notified "Screenshot failed|no output found" 1
+rm /tmp/stub/grim
+hash -r
+check "cancelled screenshots stay quiet" notified "Screenshot failed|" 4
+echo "870,400 410x320" > /tmp/region
 
 mkdir -p "$HOME/Videos"
 touch "$HOME/Videos/Recordings"
 ipc screenshot record screen
-check "recording reports an unwritable output path" state "s['notifications']['popups'].count('Recording failed') == 2"
+check "recording reports an unwritable output path" notified "Recording failed|" 2
 check "recorder never runs when output setup fails" test ! -e /tmp/recorder.args
 rm "$HOME/Videos/Recordings"
 mkdir "$HOME/Videos/Recordings"
@@ -279,7 +367,7 @@ type_in "stop recording"
 check "cancelling region selection never runs the recorder" test ! -e /tmp/recorder.args
 ipc screenshot record screen
 check "recording starts" state "s['recording']"
-check "cancelling region selection adds no failure notification" state "s['notifications']['popups'].count('Recording failed') == 2"
+check "cancelling region selection adds no failure notification" notified "Recording failed|" 2
 check "recorder arguments" grep -- "-o HEADLESS-1 -f .*mp4" /tmp/recorder.args
 enter
 check "open launcher offers Stop recording after index rebuild" state "not s['recording']"
@@ -310,6 +398,13 @@ shot lock
 type_in "letmein"
 enter
 check "password unlocks" state "not s['session']['locked'] and not s['session']['secure']"
+ipc session lock
+check "locks for a fast retry" state "s['session']['secure']"
+type_in "nope"
+wtype -s 300 -k Return -s 200 "letmein" -s 100 -k Return -s 200
+check "a retry during the check waits" state "s['session']['locked'] and s['session']['failure'] == 'wrong password'"
+enter
+check "the waiting password was kept" state "not s['session']['locked'] and not s['session']['secure']"
 
 check "sleep waits for the lock screen" holds_sleep "inhibit sleep delay"
 check "unlocked hint" hint False
@@ -376,10 +471,23 @@ type_in "letmein"
 enter
 check "password unlocks without a reader" state "not s['session']['locked']"
 
-# Expected without hardware, a login session or saved state.
-quiet='org\.(bluez|freedesktop\.UPower)|quickshell\.(network|bluetooth|service\.(upower|powerprofiles|pipewire|polkit|sni|mpris))|File does not exist|qt\.qpa\.wayland\.textinput|qt\.qpa\.wayland.*wl_keyboard\.leave|host portal'
+# Expected without hardware, a login session or saved state, or from "test drop".
+quiet='Socket error for Watch.*PeerClosedError|org\.(bluez|freedesktop\.UPower)|quickshell\.(network|bluetooth|service\.(upower|powerprofiles|pipewire|polkit|sni|mpris))|File does not exist|qt\.qpa\.wayland\.textinput|qt\.qpa\.wayland.*wl_keyboard\.leave|host portal'
 sed 's/\x1b\[[0-9;]*m//g' /tmp/shell.log | grep -E 'WARN|ERROR' | grep -vE "$quiet" > /tmp/unexpected
 if [ -s /tmp/unexpected ]; then fail "clean shell log" "$(sort -u /tmp/unexpected | head -8)"; else ok "clean shell log"; fi
+
+# Mango stays locked when its lock client dies, so the relaunched shell has to lock again.
+ipc session lock
+check "locks before the crash" state "s['session']['secure']"
+check "logind knows before the crash" hint True
+kill -SEGV "$shell_pid"
+check "locks again after a crash" state "s['session']['secure']"
+check "the crash relaunched the shell" grep -q "Quickshell has been restarted" /tmp/shell.log
+check "logind still says locked" hint True
+type_in "letmein"
+enter
+check "unlocks after a crash" state "not s['session']['locked']"
+check "lock hint cleared after a crash" hint False
 
 start_wallpaper_picker() {
   rm -f /tmp/wallpaper-picker-started
@@ -440,6 +548,11 @@ printf '%s' /tmp/region >/tmp/wallpaper-choice
 choose_wallpaper
 check "bad image is rejected" state "s['notifications']['popups'].count('Wallpaper not changed') == 2"
 check "bad image leaves the wallpaper intact" wallpaper_color 00ffff
+ipc wallpaper set /tmp/region
+check "a file that is no image is rejected from a script" notified "Wallpaper not changed|Choose a readable image file" 2
+ipc wallpaper set /tmp/no-such-image.png
+check "a missing image is rejected from a script" notified "Wallpaper not changed|Choose a readable image file" 3
+check "bad images set by a script are not saved" state "s['wallpaper'] == '/tmp/Picked #1%.ppm'"
 
 ipc session lock
 check "locks with selected wallpaper" state "s['session']['secure']"
@@ -462,11 +575,11 @@ kill "$shell_pid"
 wait "$shell_pid" 2>/dev/null
 if dmenu_disconnected; then ok "dmenu caller disconnects on shell exit"; else fail "dmenu caller disconnects on shell exit"; fi
 rm /tmp/hold-wallpaper-picker
-check "chooser finishes with no shell to receive the result" picker_closed
 qs -p "$shell" > /tmp/restarted-shell.log 2>&1 &
 shell_pid=$!
 check "shell starts again after exit" state "s['bar']['visible']"
-check "unacknowledged choice is applied after restart" wallpaper_color ff00ff
+check "choice made during a restart is applied" wallpaper_color ff00ff
+check "chooser cleans up after a restart" picker_closed
 ipc wallpaper next
 check "next wallpaper resumes rotation" state "s['wallpaper'] == '/tmp/wallpaper-rotation/rotation.png'"
 check "resumed rotation is saved to disk" saved_wallpaper ""
@@ -474,8 +587,7 @@ check "resumed rotation is saved to disk" saved_wallpaper ""
 start_dmenu
 echo '// Reload after returning to wallpaper rotation.' >> "$shell/shell.qml"
 if dmenu_disconnected; then ok "shell reloaded after resuming rotation"; else fail "shell reloaded after resuming rotation"; fi
-sleep 1 # Give any replayed choice time to finish image validation.
-check "handled choice is not replayed on reload" state "s['wallpaper'] == '/tmp/wallpaper-rotation/rotation.png'"
+check "rotation survives a reload" state "s['wallpaper'] == '/tmp/wallpaper-rotation/rotation.png'"
 
 mkdir /tmp/wallpaper-replacement
 cp /tmp/wallpaper-rotation/rotation.png /tmp/wallpaper-replacement/new.png
@@ -492,14 +604,16 @@ PY
 ipc shell reloadConfig
 check "switching folders rescans with timer disabled" state "s['wallpaper'] == '/tmp/wallpaper-replacement/new.png'"
 
-# Replace the mailbox repeatedly without waiting for prior reads to finish.
-for i in $(seq 20); do
-  printf 'burst-%s\n%s' "$i" "$prefix" > "$XDG_RUNTIME_DIR/choice.new"
-  mv -fT "$XDG_RUNTIME_DIR/choice.new" "$XDG_RUNTIME_DIR/qs-wallpaper-choice"
-done
-printf 'burst-final\n%s' "$picked" > "$XDG_RUNTIME_DIR/choice.new"
-mv -fT "$XDG_RUNTIME_DIR/choice.new" "$XDG_RUNTIME_DIR/qs-wallpaper-choice"
-check "latest wallpaper request survives overlapping updates" saved_wallpaper "$picked"
+for _ in $(seq 5); do ipc wallpaper set "$prefix"; done
+ipc wallpaper set "$picked"
+check "the latest of overlapping changes wins" saved_wallpaper "$picked"
+
+rm "$picked"
+kill "$shell_pid"
+wait "$shell_pid" 2>/dev/null
+qs -p "$shell" > /tmp/restarted-shell.log 2>&1 &
+shell_pid=$!
+check "a deleted wallpaper falls back to the folder" state "s['wallpaper'] == '/tmp/wallpaper-replacement/new.png'"
 
 echo "smoke: $fails failed"
 

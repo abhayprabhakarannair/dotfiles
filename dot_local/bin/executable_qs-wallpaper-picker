@@ -28,9 +28,10 @@ if IFS= read -r path <"$dir/choice"; then
     notify 'Wallpaper not changed' 'Choose one image whose filename has no newline'
     exit 1
 fi
-# Publish atomically so Quickshell can pick it up even after reloading.
-if ! { printf '%s\n%s' "${dir##*/}" "$path" >"$dir/request" &&
-    mv -fT -- "$dir/request" "$runtime/qs-wallpaper-choice"; }; then
-    notify 'Wallpaper not changed' 'Could not hand off the selection to Quickshell'
-    exit 1
-fi
+# The shell checks and saves the image. Give it a moment if it is just restarting.
+for _ in 1 2 3 4 5; do
+    qs ipc call wallpaper set "$path" >/dev/null 2>&1 && exit
+    sleep 1
+done
+notify 'Wallpaper not changed' 'Could not reach Quickshell'
+exit 1

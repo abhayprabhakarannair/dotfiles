@@ -135,7 +135,6 @@ ShellRoot {
                     focused: Mango.focusedName,
                     tagCount: Mango.tagCount,
                     layouts: Mango.layouts.map(l => l.name),
-                    floating: Mango.focusedFloating,
                     monitors: Mango.monitors
                 },
                 audio: { percent: Audio.percent, muted: Audio.muted, micMuted: Audio.micMuted },

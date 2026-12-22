@@ -1,0 +1,10 @@
+#!/bin/sh
+# Keep the shell running for as long as Mango does: without it, a locked session has no prompt.
+# Quickshell relaunches itself after most crashes, but not after one in its first 10 seconds.
+mango=${MANGO_INSTANCE_SIGNATURE##*/mango-}
+mango=${mango%.sock}
+# A clean exit is deliberate, like `qs kill`.
+until qs; do
+    sleep 1
+    kill -0 "$mango" 2>/dev/null || exit
+done

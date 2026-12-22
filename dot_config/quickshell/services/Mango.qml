@@ -16,6 +16,8 @@ Singleton {
     readonly property int tagCount: Math.max(0, ...monitors.map(m => m.tags.length))
     property var layouts: []
     property bool focusedFloating: false
+    // How many things are showing focusedFloating; it isn't followed for nobody.
+    property int floatingViewers: 0
 
     function monitorFor(name: string): var {
         return monitors.find(m => m.name === name) ?? null;
@@ -92,35 +94,52 @@ Singleton {
     }
 
     Component.onCompleted: if (socketPath.length === 0) finder.running = true
+    onFloatingViewersChanged: floating.connected = floatingViewers > 0
 
-    Socket {
+    component Watch: Socket {
+        required property string topic
         path: root.socketPath
-        connected: true
         onConnectionStateChanged: {
             if (connected) {
-                write("watch all-monitors\n");
+                write("watch " + topic + "\n");
                 flush();
-                if (root.layouts.length === 0)
-                    request.createObject(root, { line: "get layouts", answered: reply => root.layouts = reply.layouts });
             }
         }
-        onError: if (!connected) finder.running = true
+    }
+
+    Watch {
+        id: outputs
+        topic: "all-monitors"
+        connected: true
+        onConnectionStateChanged: {
+            if (connected && root.layouts.length === 0)
+                request.createObject(root, { line: "get layouts", answered: reply => root.layouts = reply.layouts });
+        }
         parser: SplitParser {
             onRead: line => root.monitors = Protocol.monitors(line, root.monitors)
         }
     }
 
-    Socket {
-        path: root.socketPath
-        connected: true
-        onConnectionStateChanged: {
-            if (connected) {
-                write("watch focusing-client\n");
-                flush();
-            }
-        }
+    Watch {
+        id: floating
+        topic: "focusing-client"
         parser: SplitParser {
             onRead: line => root.focusedFloating = JSON.parse(line).is_floating === true
+        }
+    }
+
+    // Mango drops a watcher it can't write to, and a Socket doesn't reconnect by itself.
+    Timer {
+        interval: 1000
+        repeat: true
+        running: !outputs.connected || root.floatingViewers > 0 && !floating.connected
+        onTriggered: {
+            if (!outputs.connected) {
+                finder.running = true;
+                outputs.connected = true;
+            }
+            if (root.floatingViewers > 0)
+                floating.connected = true;
         }
     }
 }
