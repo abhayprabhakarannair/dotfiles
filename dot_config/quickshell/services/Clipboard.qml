@@ -3,23 +3,21 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import Shell.Search
 import qs
+import "../lib/search.mjs" as Search
 import "../lib/clipboard.mjs" as Cliphist
 import "../lib/format.mjs" as Format
 
 Singleton {
     id: root
 
+    readonly property var index: new Search.Index()
+
     property int revision: 0
     property var history: []
     property var decoded: ({})
     readonly property string cacheDir: Quickshell.cachePath("clipboard")
     readonly property string pinDir: Quickshell.statePath("pins")
-
-    SearchIndex {
-        id: searchIndex
-    }
 
     function refresh(): void {
         decoded = {};
@@ -31,17 +29,17 @@ Singleton {
         const boosts = {};
         for (let i = 0; i < pins.items.length; i++)
             boosts["pin:" + i] = 1000;
-        return searchIndex.rank(query, limit, boosts);
+        return index.search(query, limit, boosts);
     }
 
     function rebuild(): void {
-        searchIndex.clear();
+        index.clear();
         pins.items.forEach((pin, i) => {
             const entry = Object.assign({ pin: i, glyph: Icons.pin }, pin);
-            searchIndex.add(entry, entry.name, [], "pin:" + i);
+            index.add(entry, entry.name, [], "pin:" + i);
         });
         for (const entry of history)
-            searchIndex.add(entry, entry.name, [], "");
+            index.add(entry, entry.name, [], "");
         revision++;
     }
 

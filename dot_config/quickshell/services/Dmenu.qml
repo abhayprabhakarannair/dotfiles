@@ -3,11 +3,13 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import Shell.Search
 import qs
+import "../lib/search.mjs" as Search
 
 Singleton {
     id: root
+
+    readonly property var index: new Search.Index()
 
     property string prompt: ""
     // Fifo `qs-dmenu` waits on: the picked line, or closed empty when cancelled.
@@ -18,7 +20,7 @@ Singleton {
         cancel();
         prompt = label;
         out = output;
-        searchIndex.clear();
+        index.clear();
         revision++;
         file.path = "";
         file.path = input;
@@ -26,7 +28,7 @@ Singleton {
 
     function search(query: string, limit: int): var {
         root.revision;
-        return searchIndex.rank(query, limit, {});
+        return index.search(query, limit, {});
     }
 
     function answer(entry: var): void {
@@ -45,16 +47,12 @@ Singleton {
         out = "";
     }
 
-    SearchIndex {
-        id: searchIndex
-    }
-
     FileView {
         id: file
         onLoaded: {
             for (const line of text().split("\n"))
                 if (line.length > 0)
-                    searchIndex.add({ name: line }, line, [], "");
+                    root.index.add({ name: line }, line, [], "");
             root.revision++;
         }
     }

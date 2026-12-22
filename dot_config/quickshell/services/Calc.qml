@@ -33,7 +33,7 @@ Singleton {
             const expr = root.expression.trim();
             if (expr.length === 0 || expr === root.solved || qalc.running)
                 return;
-            qalc.exec(["qalc", "-t", "--", expr]);
+            qalc.exec(["qalc", "-m", "2000", "-t", "--", expr]);
         }
     }
 
@@ -43,7 +43,9 @@ Singleton {
         id: qalc
         stdout: StdioCollector {
             onStreamFinished: {
-                root.result = text.trim().split("\n").pop() ?? "";
+                const answer = text.trim().split("\n").pop() ?? "";
+                // What qalc prints when it runs out of time.
+                root.result = answer === "aborted" ? "" : answer;
                 root.solved = qalc.command[qalc.command.length - 1];
             }
         }

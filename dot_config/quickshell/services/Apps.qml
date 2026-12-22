@@ -2,21 +2,18 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
-import Shell.Search
 import qs
+import "../lib/search.mjs" as Search
 
 Singleton {
     id: root
+
+    readonly property var index: new Search.Index()
 
     property var extra: []
     onExtraChanged: rebuild()
 
     property bool ready: false
-    property var itemsByKey: ({})
-
-    SearchIndex {
-        id: searchIndex
-    }
 
     function keyFor(entry: var): string {
         return entry.id ?? ("action:" + entry.name);
@@ -24,23 +21,17 @@ Singleton {
 
     function rebuild(): void {
         ready = false;
-        searchIndex.clear();
-        const items = {};
+        index.clear();
         const apps = DesktopEntries.applications.values
             .filter(app => !app.noDisplay)
             .sort((a, b) => a.name.localeCompare(b.name));
         for (const app of apps) {
-            const key = root.keyFor(app);
             const words = [app.genericName, ...app.keywords, app.id].filter(Boolean);
-            searchIndex.add(null, app.name, words, key);
-            items[key] = app;
+            index.add(app, app.name, words, root.keyFor(app));
         }
         for (const entry of root.extra) {
-            const key = root.keyFor(entry);
-            searchIndex.add(null, entry.name, entry.keywords ?? [], key);
-            items[key] = entry;
+            index.add(entry, entry.name, entry.keywords ?? [], root.keyFor(entry));
         }
-        root.itemsByKey = items;
         ready = true;
     }
 
@@ -52,13 +43,7 @@ Singleton {
     }
 
     function search(query: string, limit: int): var {
-        const found = [];
-        const keys = searchIndex.rankKeys(query, limit, Usage.scores());
-        for (const key of keys) {
-            const item = root.itemsByKey[key];
-            if (item) found.push(item);
-        }
-        return found;
+        return index.search(query, limit, Usage.scores());
     }
 
     function launch(app: var): void {

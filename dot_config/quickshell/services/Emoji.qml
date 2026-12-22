@@ -3,12 +3,14 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import Shell.Search
 import qs
+import "../lib/search.mjs" as Search
 import "../lib/emoji.mjs" as Data
 
 Singleton {
     id: root
+
+    readonly property var index: new Search.Index()
 
     property int revision: 0
 
@@ -19,7 +21,7 @@ Singleton {
 
     function search(query: string, limit: int): var {
         root.revision;
-        return searchIndex.rank(query, limit, Usage.scores());
+        return index.search(query, limit, Usage.scores());
     }
 
     function copy(entry: var): void {
@@ -28,17 +30,13 @@ Singleton {
     }
 
     function parse(text: string): void {
-        searchIndex.clear();
+        index.clear();
         for (const e of Data.parse(text)) {
             const key = "emoji:" + e.glyph;
-            searchIndex.add({ name: e.name, glyph: e.glyph, detail: e.group.toLowerCase(), key: key },
+            index.add({ name: e.name, glyph: e.glyph, detail: e.group.toLowerCase(), key: key },
                 e.name, [e.subgroup, e.group], key);
         }
         revision++;
-    }
-
-    SearchIndex {
-        id: searchIndex
     }
 
     FileView {

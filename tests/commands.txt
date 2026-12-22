@@ -1,7 +1,9 @@
 # Programs the desktop config runs. The os image has to provide all of them.
 brightnessctl
+busctl
 cliphist
 find
+gdbus
 ghostty
 gio
 grim
@@ -13,6 +15,8 @@ qalc
 qs
 satty
 slurp
+systemctl
+systemd-inhibit
 tesseract
 top
 wf-recorder

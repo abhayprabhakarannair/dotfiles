@@ -93,6 +93,7 @@ PromptWindow {
     }
 
     function dmenu(input: string, output: string, prompt: string): void {
+        runChosen();
         Dmenu.request(input, output, prompt);
         show("dmenu");
     }
