@@ -1,0 +1,19 @@
+Host github.com
+    User git
+    IdentityFile ~/.ssh/github
+    IdentitiesOnly yes
+
+Host whatbox
+    User {{ list "ba" "yah" | reverse | join "" }}
+    HostName {{ list "ca" "box" "warthog" "timely" "apps" | reverse | join "." | replace "timely." "timely" }}
+    IdentityFile ~/.ssh/whatbox
+    IdentitiesOnly yes
+
+Host mephisto
+    User abhay
+    IdentityFile ~/.ssh/mephisto
+    IdentitiesOnly yes
+
+Host *
+    IdentitiesOnly yes
+    AddKeysToAgent yes
