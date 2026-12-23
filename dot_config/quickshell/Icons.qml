@@ -39,6 +39,7 @@ Singleton {
 
     readonly property string speaker: "\u{f04c3}"
     readonly property string microphone: "\u{f036c}"
+    readonly property string microphoneOff: "\u{f036d}"
 
     readonly property string music: "\u{f075a}"
     readonly property string pause: "\u{f03e4}"
