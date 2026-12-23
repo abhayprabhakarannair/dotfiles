@@ -1,15 +1,21 @@
 README.md
 tests
-{{- if eq (lower (splitList "." .chezmoi.hostname | first)) "devil" }}
-.config/ghostty
+{{- if not (lookPath "mango") }}
 .config/mango
 .config/quickshell
 .config/xdg-desktop-portal-termfilechooser
-.config/yazi
 .local/bin/qs-dmenu
 .local/bin/qs-session
 .local/bin/qs-wallpaper-picker
-.local/share
 .local/state
 settings.sh
+{{- end }}
+{{- if not (lookPath "ghostty") }}
+.config/ghostty
+{{- end }}
+{{- if not (lookPath "yazi") }}
+.config/yazi
+{{- end }}
+{{- if not (and (lookPath "yazi") (lookPath "ghostty")) }}
+.local/share
 {{- end }}

@@ -126,26 +126,38 @@ rm -f /tmp/stub/mold
 stub mold ''
 [ "$("$HOME/.local/bin/cc-mold" -o x)" = "-fuse-ld=mold -o x" ] && ok "links with mold" || fail "links with mold"
 
-# .chezmoiignore: skips desktop configs and settings.sh on devil (case-insensitive, short hostname).
-chezmoi_managed() {
-  "$REAL_CHEZMOI" --source=/src managed --include=files,scripts --override-data "{\"chezmoi\":{\"hostname\":\"$1\"}}"
+# .chezmoiignore: gates desktop configs and settings.sh on installed tools.
+chezmoi_managed_with() {
+  PATH="$1" "$REAL_CHEZMOI" --source=/src managed --include=files,scripts
 }
-for host in devil DEVIL.local; do
-  if out=$(chezmoi_managed "$host") &&
-    printf '%s\n' "$out" | grep -qxF "install-mise.sh" &&
-    ! printf '%s\n' "$out" | grep -qE '^(settings\.sh|\.config/(ghostty|mango|quickshell|xdg-desktop-portal-termfilechooser|yazi)(/|$)|\.local/(bin/qs-|share|state))'; then
-    ok "ignores desktop files and settings.sh on $host"
-  else
-    fail "ignores desktop files and settings.sh on $host" "$out"
-  fi
-done
-if out=$(chezmoi_managed daredevil) &&
+bins=/tmp/ignore-bins
+rm -rf "$bins" && mkdir -p "$bins"
+if out=$(chezmoi_managed_with "$bins") &&
+  printf '%s\n' "$out" | grep -qxF "install-mise.sh" &&
+  ! printf '%s\n' "$out" | grep -qE '^(settings\.sh|\.config/(ghostty|mango|quickshell|xdg-desktop-portal-termfilechooser|yazi)(/|$)|\.local/(bin/qs-|share|state))'; then
+  ok "ignores desktop files and settings.sh without desktop tools"
+else
+  fail "ignores desktop files and settings.sh without desktop tools" "$out"
+fi
+touch "$bins/yazi" && chmod +x "$bins/yazi"
+if out=$(chezmoi_managed_with "$bins") &&
+  printf '%s\n' "$out" | grep -qxF ".config/yazi/theme.toml" &&
+  ! printf '%s\n' "$out" | grep -qE '^(settings\.sh|\.config/(ghostty|mango|quickshell|xdg-desktop-portal-termfilechooser)(/|$)|\.local/(bin/qs-|share|state))'; then
+  ok "keeps yazi config without ghostty desktop entry"
+else
+  fail "keeps yazi config without ghostty desktop entry" "$out"
+fi
+touch "$bins/mango" "$bins/ghostty" && chmod +x "$bins/mango" "$bins/ghostty"
+if out=$(chezmoi_managed_with "$bins") &&
   printf '%s\n' "$out" | grep -qxF "settings.sh" &&
   printf '%s\n' "$out" | grep -qxF ".config/mango/config.conf" &&
-  printf '%s\n' "$out" | grep -qxF ".config/quickshell/shell.qml"; then
-  ok "keeps desktop files and settings.sh on daredevil"
+  printf '%s\n' "$out" | grep -qxF ".config/quickshell/shell.qml" &&
+  printf '%s\n' "$out" | grep -qxF ".config/ghostty/config.ghostty" &&
+  printf '%s\n' "$out" | grep -qxF ".config/yazi/theme.toml" &&
+  printf '%s\n' "$out" | grep -qxF ".local/share/applications/yazi.desktop"; then
+  ok "keeps desktop files and settings.sh with desktop tools"
 else
-  fail "keeps desktop files and settings.sh on daredevil" "$out"
+  fail "keeps desktop files and settings.sh with desktop tools" "$out"
 fi
 
 exit $((fails > 0))
