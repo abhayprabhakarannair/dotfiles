@@ -1,6 +1,10 @@
 #!/bin/bash
 # Starts the real shell in a headless session and uses it like a person would.
 if [ -z "$IN_SESSION" ]; then
+  # tests/Containerfile omits ghostty and yazi; stub them so chezmoi applies yazi.desktop.
+  mkdir -p /tmp/stub
+  touch /tmp/stub/ghostty /tmp/stub/yazi && chmod +x /tmp/stub/ghostty /tmp/stub/yazi
+  PATH=/tmp/stub:$PATH
   . /src/tests/lib.sh
   echo root:letmein | chpasswd
   sed -i '/^exec_once=/d' "$HOME/.config/mango/config.conf"

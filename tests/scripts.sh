@@ -1,6 +1,7 @@
 #!/bin/bash
 # Runs the shell scripts on their own, with stand-ins for what they start.
 . /src/tests/lib.sh
+REAL_CHEZMOI=$(command -v chezmoi)
 mkdir -p /tmp/stub
 stub() { printf "#!/bin/sh\n%s\n" "$2" > "/tmp/stub/$1"; chmod +x "/tmp/stub/$1"; }
 PATH=/tmp/stub:$PATH
@@ -124,5 +125,51 @@ rm -f /tmp/stub/mold
 [ "$("$HOME/.local/bin/cc-mold" -o x)" = "-o x" ] && ok "links without mold" || fail "links without mold"
 stub mold ''
 [ "$("$HOME/.local/bin/cc-mold" -o x)" = "-fuse-ld=mold -o x" ] && ok "links with mold" || fail "links with mold"
+
+# .chezmoiignore: gates desktop configs and settings.sh on installed tools.
+chezmoi_managed_with() {
+  PATH="$1" "$REAL_CHEZMOI" --source=/src managed --include=files,scripts
+}
+bins=/tmp/ignore-bins
+rm -rf "$bins" && mkdir -p "$bins"
+if out=$(chezmoi_managed_with "$bins") &&
+  printf '%s\n' "$out" | grep -qxF "install-mise.sh" &&
+  ! printf '%s\n' "$out" | grep -qE '^(settings\.sh|\.config/(ghostty|mango|quickshell|xdg-desktop-portal-termfilechooser|yazi)(/|$)|\.local/(bin/qs-|share/applications/yazi\.desktop$|state/mango(/|$)))'; then
+  ok "ignores desktop files and settings.sh without desktop tools"
+else
+  fail "ignores desktop files and settings.sh without desktop tools" "$out"
+fi
+touch "$bins/yazi" && chmod +x "$bins/yazi"
+if out=$(chezmoi_managed_with "$bins") &&
+  printf '%s\n' "$out" | grep -qxF ".config/yazi/theme.toml" &&
+  ! printf '%s\n' "$out" | grep -qE '^(settings\.sh|\.config/(ghostty|mango|quickshell|xdg-desktop-portal-termfilechooser)(/|$)|\.local/(bin/qs-|share/applications/yazi\.desktop$|state/mango(/|$)))'; then
+  ok "keeps yazi config without ghostty desktop entry"
+else
+  fail "keeps yazi config without ghostty desktop entry" "$out"
+fi
+rm -f "$bins/yazi" && touch "$bins/ghostty" && chmod +x "$bins/ghostty"
+if out=$(chezmoi_managed_with "$bins") &&
+  printf '%s\n' "$out" | grep -qxF ".config/ghostty/config.ghostty" &&
+  ! printf '%s\n' "$out" | grep -qE '^(settings\.sh|\.config/(mango|quickshell|xdg-desktop-portal-termfilechooser|yazi)(/|$)|\.local/(bin/qs-|share/applications/yazi\.desktop$|state/mango(/|$)))'; then
+  ok "keeps ghostty config without yazi desktop entry"
+else
+  fail "keeps ghostty config without yazi desktop entry" "$out"
+fi
+touch "$bins/mango" "$bins/yazi" && chmod +x "$bins/mango" "$bins/yazi"
+if out=$(chezmoi_managed_with "$bins") &&
+  printf '%s\n' "$out" | grep -qxF "settings.sh" &&
+  printf '%s\n' "$out" | grep -qxF ".config/mango/config.conf" &&
+  printf '%s\n' "$out" | grep -qxF ".config/quickshell/shell.qml" &&
+  printf '%s\n' "$out" | grep -qxF ".config/xdg-desktop-portal-termfilechooser/config" &&
+  printf '%s\n' "$out" | grep -qxF ".local/bin/qs-dmenu" &&
+  printf '%s\n' "$out" | grep -qxF ".local/bin/qs-session" &&
+  printf '%s\n' "$out" | grep -qxF ".local/bin/qs-wallpaper-picker" &&
+  printf '%s\n' "$out" | grep -qxF ".config/ghostty/config.ghostty" &&
+  printf '%s\n' "$out" | grep -qxF ".config/yazi/theme.toml" &&
+  printf '%s\n' "$out" | grep -qxF ".local/share/applications/yazi.desktop"; then
+  ok "keeps desktop files and settings.sh with desktop tools"
+else
+  fail "keeps desktop files and settings.sh with desktop tools" "$out"
+fi
 
 exit $((fails > 0))

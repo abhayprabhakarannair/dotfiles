@@ -1,2 +1,21 @@
 README.md
 tests
+{{- if not (lookPath "mango") }}
+.config/mango
+.config/quickshell
+.config/xdg-desktop-portal-termfilechooser
+.local/bin/qs-dmenu
+.local/bin/qs-session
+.local/bin/qs-wallpaper-picker
+.local/state/mango
+settings.sh
+{{- end }}
+{{- if not (lookPath "ghostty") }}
+.config/ghostty
+{{- end }}
+{{- if not (lookPath "yazi") }}
+.config/yazi
+{{- end }}
+{{- if not (and (lookPath "yazi") (lookPath "ghostty")) }}
+.local/share/applications/yazi.desktop
+{{- end }}
