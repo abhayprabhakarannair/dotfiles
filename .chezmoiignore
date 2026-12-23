@@ -7,7 +7,7 @@ tests
 .local/bin/qs-dmenu
 .local/bin/qs-session
 .local/bin/qs-wallpaper-picker
-.local/state
+.local/state/mango
 settings.sh
 {{- end }}
 {{- if not (lookPath "ghostty") }}
@@ -17,5 +17,5 @@ settings.sh
 .config/yazi
 {{- end }}
 {{- if not (and (lookPath "yazi") (lookPath "ghostty")) }}
-.local/share
+.local/share/applications/yazi.desktop
 {{- end }}
