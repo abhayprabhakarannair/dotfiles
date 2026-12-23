@@ -4,9 +4,12 @@ if [ -f /etc/bashrc ]; then
     . /etc/bashrc
 fi
 
-if ! [[ "$PATH" =~ "$HOME/.local/bin:$HOME/bin:" ]]; then
-    PATH="$HOME/.local/bin:$HOME/bin:$PATH"
-fi
+for dir in "$HOME/bin" "$HOME/.local/bin"; do
+    if [ -d "$dir" ] && [[ ":$PATH:" != *":$dir:"* ]]; then
+        PATH="$dir:$PATH"
+    fi
+done
+unset dir
 export PATH
 
 if [ -n "$CONTAINER_ID" ]; then
