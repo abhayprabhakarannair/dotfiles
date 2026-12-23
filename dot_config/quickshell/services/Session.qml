@@ -104,6 +104,12 @@ Singleton {
     IdleMonitor {
         timeout: Config.idle.screenOff
         enabled: timeout > 0
-        onIsIdleChanged: Mango.setScreensPowered(!isIdle)
+        onIsIdleChanged: {
+            Mango.setScreensPowered(!isIdle);
+            if (isIdle)
+                Fingerprint.pause();
+            else
+                Fingerprint.resume();
+        }
     }
 }

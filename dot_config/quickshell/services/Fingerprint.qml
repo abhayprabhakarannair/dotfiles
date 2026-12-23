@@ -15,11 +15,13 @@ Singleton {
     property bool listening: false
     property bool enrolled: false
     property bool missed: false
+    property bool timedOut: false
     property int misses: 0
     property int silent: 0
     readonly property bool exhausted: misses >= maxMisses
     readonly property string status: !enrolled ? ""
         : exhausted ? "fingerprint off, use password"
+        : timedOut ? "fingerprint timed out, use password"
         : missed ? "not recognized, try again" : "touch sensor or type password"
 
     signal recognized()
@@ -27,6 +29,7 @@ Singleton {
     function start(): void {
         enrolled = false;
         missed = false;
+        timedOut = false;
         misses = 0;
         silent = 0;
         listening = true;
@@ -35,6 +38,14 @@ Singleton {
 
     function stop(): void {
         listening = false;
+        timedOut = false;
+        retry.stop();
+        pam.abort();
+    }
+
+    function pause(): void {
+        if (!listening)
+            return;
         retry.stop();
         pam.abort();
     }
@@ -43,6 +54,7 @@ Singleton {
     function resume(): void {
         if (!listening)
             return;
+        timedOut = false;
         pam.abort();
         if (enrolled)
             retry.restart();
@@ -72,10 +84,14 @@ Singleton {
         property bool heard: false
         configDirectory: Quickshell.shellPath("pam")
         config: "fingerprint"
-        onActiveChanged: if (active) heard = false
+        onActiveChanged: if (active) { heard = false; root.timedOut = false; }
         onPamMessage: {
             heard = true;
-            if (!messageIsError || /timed out/i.test(message))
+            if (/timed out/i.test(message)) {
+                root.timedOut = true;
+                return;
+            }
+            if (!messageIsError)
                 return;
             root.misses++;
             root.missed = true;
@@ -90,6 +106,8 @@ Singleton {
                 root.recognized();
                 return;
             }
+            if (root.timedOut)
+                return;
             // Ending without ever asking for a finger means the reader doesn't work.
             root.silent = heard ? 0 : root.silent + 1;
             if (root.silent >= 3)
