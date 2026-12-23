@@ -98,6 +98,24 @@ ShellRoot {
     }
 
     IpcHandler {
+        target: "network"
+
+        function toggleWifi(): void { Network.setWifiEnabled(!Network.wifiEnabled); }
+    }
+
+    IpcHandler {
+        target: "bluetooth"
+
+        function toggle(): void { Bluetooth.toggle(); }
+    }
+
+    IpcHandler {
+        target: "notifications"
+
+        function toggleDnd(): void { Notifs.toggleDnd(); }
+    }
+
+    IpcHandler {
         target: "screenshot"
 
         function take(kind: string): void { Screenshot.take(kind); }
@@ -125,6 +143,7 @@ ShellRoot {
         function reloadTheme(): void { Scheme.reload(); }
         function toggleTheme(): void { Appearance.toggle(); }
         function reloadConfig(): void { Config.reload(); }
+        function focusOrLaunch(appId: string, command: string): void { Windows.focusOrLaunch(appId, command); }
 
         function status(): string {
             return JSON.stringify({

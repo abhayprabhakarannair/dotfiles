@@ -14,10 +14,13 @@ Singleton {
 
     readonly property PwNode source: Pipewire.defaultAudioSource
     readonly property bool micMuted: source?.audio?.muted ?? false
+    readonly property int micPercent: percentOf(source)
 
     property PwNode heard: null
+    property PwNode heardSource: null
 
     signal levelChanged()
+    signal micChanged()
 
     function hear(): void {
         if (audio && sink === heard)
@@ -25,8 +28,15 @@ Singleton {
         heard = audio ? sink : null;
     }
 
+    function hearSource(): void {
+        if (source?.audio && source === heardSource)
+            micChanged();
+        heardSource = source?.audio ? source : null;
+    }
+
     onPercentChanged: hear()
     onMutedChanged: hear()
+    onMicMutedChanged: hearSource()
 
     readonly property var outputs: Pipewire.nodes.values.filter(n => n.type === PwNodeType.AudioSink)
     readonly property var inputs: Pipewire.nodes.values.filter(n => n.type === PwNodeType.AudioSource)

@@ -9,10 +9,12 @@ PanelWindow {
     id: root
 
     property var source: Audio
+    property bool mic: false
     property bool shown: false
 
-    function show(target: var): void {
+    function show(target: var, isMic: bool): void {
         source = target;
+        mic = isMic;
         shown = true;
         hideDelay.restart();
     }
@@ -43,12 +45,13 @@ PanelWindow {
 
     Connections {
         target: Audio
-        function onLevelChanged() { root.show(Audio); }
+        function onLevelChanged() { root.show(Audio, false); }
+        function onMicChanged() { root.show(Audio, true); }
     }
 
     Connections {
         target: Brightness
-        function onLevelChanged() { root.show(Brightness); }
+        function onLevelChanged() { root.show(Brightness, false); }
     }
 
     Card {
@@ -62,11 +65,13 @@ PanelWindow {
             id: track
             width: parent.width
             readonly property bool audio: root.source === Audio
-            glyph: audio ? Icons.volume(percent, muted) : Icons.brightness(percent)
+            readonly property bool isMic: audio && root.mic
+            glyph: isMic ? (muted ? Icons.microphoneOff : Icons.microphone)
+                : audio ? Icons.volume(percent, muted) : Icons.brightness(percent)
             levelColor: audio ? Theme.loudness(percent, muted) : Theme.foreground
-            percent: root.source.percent
-            muted: root.source.muted
-            onMoved: value => root.source.setPercent(value)
+            percent: isMic ? Audio.micPercent : root.source.percent
+            muted: isMic ? Audio.micMuted : root.source.muted
+            onMoved: value => isMic ? Audio.setNodePercent(Audio.source, value) : root.source.setPercent(value)
         }
     }
 }

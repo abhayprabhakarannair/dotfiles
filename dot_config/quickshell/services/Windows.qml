@@ -54,6 +54,21 @@ Singleton {
         row.toplevel.activate();
     }
 
+    function focusOrLaunch(appId: string, command: string): void {
+        const needle = appId.toLowerCase();
+        const match = root.ordered.find(t => t.appId.toLowerCase() === needle)
+            ?? root.ordered.find(t => t.appId.toLowerCase().includes(needle));
+        if (match) {
+            match.activate();
+            return;
+        }
+        const app = Apps.forAppId(appId);
+        if (app)
+            app.execute();
+        else
+            Quickshell.execDetached([command]);
+    }
+
     Connections {
         target: Apps
         function onReadyChanged() { if (Apps.ready) root.rebuild(); }
