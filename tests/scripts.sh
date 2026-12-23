@@ -1,6 +1,7 @@
 #!/bin/bash
 # Runs the shell scripts on their own, with stand-ins for what they start.
 . /src/tests/lib.sh
+REAL_CHEZMOI=$(command -v chezmoi)
 mkdir -p /tmp/stub
 stub() { printf "#!/bin/sh\n%s\n" "$2" > "/tmp/stub/$1"; chmod +x "/tmp/stub/$1"; }
 PATH=/tmp/stub:$PATH
@@ -124,5 +125,27 @@ rm -f /tmp/stub/mold
 [ "$("$HOME/.local/bin/cc-mold" -o x)" = "-o x" ] && ok "links without mold" || fail "links without mold"
 stub mold ''
 [ "$("$HOME/.local/bin/cc-mold" -o x)" = "-fuse-ld=mold -o x" ] && ok "links with mold" || fail "links with mold"
+
+# .chezmoiignore: skips desktop configs and settings.sh on devil (case-insensitive, short hostname).
+chezmoi_managed() {
+  "$REAL_CHEZMOI" --source=/src managed --include=files,scripts --override-data "{\"chezmoi\":{\"hostname\":\"$1\"}}"
+}
+for host in devil DEVIL.local; do
+  if out=$(chezmoi_managed "$host") &&
+    printf '%s\n' "$out" | grep -qxF "install-mise.sh" &&
+    ! printf '%s\n' "$out" | grep -qE '^(settings\.sh|\.config/(ghostty|mango|quickshell|xdg-desktop-portal-termfilechooser|yazi)(/|$)|\.local/(bin/qs-|share|state))'; then
+    ok "ignores desktop files and settings.sh on $host"
+  else
+    fail "ignores desktop files and settings.sh on $host" "$out"
+  fi
+done
+if out=$(chezmoi_managed daredevil) &&
+  printf '%s\n' "$out" | grep -qxF "settings.sh" &&
+  printf '%s\n' "$out" | grep -qxF ".config/mango/config.conf" &&
+  printf '%s\n' "$out" | grep -qxF ".config/quickshell/shell.qml"; then
+  ok "keeps desktop files and settings.sh on daredevil"
+else
+  fail "keeps desktop files and settings.sh on daredevil" "$out"
+fi
 
 exit $((fails > 0))

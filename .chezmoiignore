@@ -1,2 +1,15 @@
 README.md
 tests
+{{- if eq (lower (splitList "." .chezmoi.hostname | first)) "devil" }}
+.config/ghostty
+.config/mango
+.config/quickshell
+.config/xdg-desktop-portal-termfilechooser
+.config/yazi
+.local/bin/qs-dmenu
+.local/bin/qs-session
+.local/bin/qs-wallpaper-picker
+.local/share
+.local/state
+settings.sh
+{{- end }}
