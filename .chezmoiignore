@@ -21,8 +21,7 @@ settings.sh
 {{- end }}
 {{- $gpu := output "sh" "-c" "for d in /sys/class/drm/renderD*; do v=$(cat \"$d/device/mem_info_vram_total\" 2>/dev/null || echo 0); [ \"$v\" -ge 12884901888 ] && printf '%s:%s\\n' \"$v\" \"/dev/dri/$(basename \"$d\")\"; done | sort -rn | head -n1 | cut -d: -f2" | trim -}}
 {{- if not (and (lookPath "podman") (stat "/var/mnt/data/models") $gpu) }}
-.config/containers/systemd
-.config/systemd/user/ai-game-guard.service
-.config/systemd/user/ai-game-guard.timer
+.config/containers
+.config/systemd
 .local/bin/ai-game-guard
 {{- end }}
