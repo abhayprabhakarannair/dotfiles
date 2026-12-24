@@ -13,7 +13,7 @@ Volume=/var/mnt/data/models:/models:z
 PublishPort=127.0.0.1:8080:8080
 Environment=LLAMA_ARG_HOST=0.0.0.0
 Environment=LLAMA_ARG_PORT=8080
-Exec=--model /models/Qwen4-35B-A3B-UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf --alias Qwen4-35B-A3B --ctx-size 65536 --parallel 2 --fit on --fit-target 3072 --lazy-mode on --load-mode mmap --flash-attn on --cache-type-k q8_0 --cache-type-v q8_0 --spec-type draft-mtp --spec-draft-n-max 2 --jinja --no-warmup --sleep-idle-seconds 600
+Exec=--model /models/Qwen4-35B-A3B-UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf --alias Qwen4-35B-A3B --ctx-size 65536 --parallel 1 --kv-unified --batch-size 4096 --ubatch-size 2048 --fit on --fit-target 3072 --lazy-mode on --load-mode mmap --flash-attn on --cache-type-k q8_0 --cache-type-v q8_0 --spec-type draft-mtp --spec-draft-n-max 2 --jinja --no-warmup --sleep-idle-seconds 600
 
 [Service]
 Restart=on-failure
