@@ -1,0 +1,44 @@
+#!/bin/bash
+set -euo pipefail
+
+service="llama-server.service"
+marker="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/ai-game-guard.paused"
+
+game_running() {
+    local d comm
+    for d in /proc/[0-9]*; do
+        [ -r "$d/comm" ] || continue
+        read -r comm < "$d/comm" 2>/dev/null || continue
+        if [ "$comm" = "wineserver" ]; then
+            return 0
+        fi
+        # Steam wraps launched native and Proton games with reaper SteamLaunch AppId=<id>
+        if [ "$comm" = "reaper" ] && [ -r "$d/cmdline" ]; then
+            if tr '\0' ' ' < "$d/cmdline" 2>/dev/null | grep -Fq 'SteamLaunch AppId='; then
+                return 0
+            fi
+        fi
+    done
+    return 1
+}
+
+if [ "${1:-}" = "--check" ]; then
+    if game_running; then
+        echo "game running"
+        exit 1
+    fi
+    echo "no game running"
+    exit 0
+fi
+
+if game_running; then
+    if systemctl --user is-active --quiet "$service"; then
+        systemctl --user stop "$service"
+        touch "$marker"
+    fi
+else
+    if [ -e "$marker" ]; then
+        rm -f "$marker"
+        systemctl --user start "$service"
+    fi
+fi

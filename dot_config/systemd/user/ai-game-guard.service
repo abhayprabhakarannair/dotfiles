@@ -1,0 +1,6 @@
+[Unit]
+Description=Pause llama-server while a game is running
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/ai-game-guard
