@@ -1,0 +1,10 @@
+[Unit]
+Description=Check for running games to free VRAM from llama-server
+
+[Timer]
+OnBootSec=15s
+OnUnitActiveSec=10s
+AccuracySec=2s
+
+[Install]
+WantedBy=timers.target
