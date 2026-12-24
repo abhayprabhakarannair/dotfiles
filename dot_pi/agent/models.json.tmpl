@@ -1,0 +1,42 @@
+{{- $gpu := output "sh" "-c" "for d in /sys/class/drm/renderD*; do v=$(cat \"$d/device/mem_info_vram_total\" 2>/dev/null || echo 0); [ \"$v\" -ge 12884901888 ] && printf '%s:%s\\n' \"$v\" \"/dev/dri/$(basename \"$d\")\"; done | sort -rn | head -n1 | cut -d: -f2" | trim -}}
+{{- $local := and (lookPath "podman") (stat "/var/mnt/data/models") $gpu -}}
+{
+  "$schema": "https://pi.dev/schemas/models.schema.json",
+  "providers": {
+    "devil": {
+      "name": "devil (llama.cpp)",
+      "baseUrl": "{{ if $local }}http://127.0.0.1:8080/v1{{ else }}https://devil.tail6aa22b.ts.net:8443/v1{{ end }}",
+      "api": "openai-completions",
+      "apiKey": "local",
+      "compat": {
+        "supportsDeveloperRole": false,
+        "maxTokensField": "max_tokens"
+      },
+      "models": [
+        {
+          "id": "Qwen4-35B-A3B",
+          "name": "Qwen4 35B-A3B (devil)",
+          "reasoning": true,
+          "input": ["text"],
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0
+          },
+          "contextWindow": 65536,
+          "maxTokens": 16384,
+          "thinkingLevelMap": {
+            "off": null,
+            "minimal": null,
+            "low": "low",
+            "medium": null,
+            "high": "high",
+            "xhigh": "xhigh",
+            "max": null
+          }
+        }
+      ]
+    }
+  }
+}
